@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CIVIL MILITARY RECOVERY GRID - Admin Dashboard</title>
+  <style>
+    :root {
+      --bg: #161f18;
+      --panel: #243127;
+      --panel-2: #2b3a2d;
+      --line: rgba(255, 255, 255, 0.14);
+      --text: #efe8d7;
+      --accent: #d3c099;
+      --ok: #8fc874;
+      --warn: #da8c8c;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background:
+        linear-gradient(rgba(14, 22, 15, 0.78), rgba(14, 22, 15, 0.78)),
+        url("background image.png") center / cover no-repeat fixed;
+      color: var(--text);
+      padding: 14px;
+    }
+
+    .wrap {
+      max-width: 1300px;
+      margin: 0 auto;
+      display: grid;
+      gap: 12px;
+    }
+
+    .top {
+      background: rgba(21, 28, 21, 0.9);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .top h1 {
+      font-size: clamp(1rem, 2.3vw, 1.3rem);
+      color: var(--accent);
+      letter-spacing: 0.8px;
+    }
+
+    .sub {
+      font-size: 0.9rem;
+      opacity: 0.9;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .panel {
+      background: rgba(36, 49, 39, 0.92);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .panel h2 {
+      font-size: 1rem;
+      margin-bottom: 10px;
+      color: var(--accent);
+    }
+
+    .two {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    label {
+      font-size: 0.82rem;
+      margin-bottom: 3px;
+      display: inline-block;
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      border: 0;
+      border-radius: 8px;
+      padding: 8px;
+      background: #f4efdf;
+      color: #111911;
+      font: inherit;
+    }
+
+    textarea {
+      min-height: 70px;
+      resize: vertical;
+    }
+
+    .row {
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-save {
+      background: var(--ok);
+      color: #12200e;
+    }
+
+    .btn-del {
+      background: var(--warn);
+      color: #2a0f0f;
+    }
+
+    .btn-blue {
+      background: #97c7f5;
+      color: #142334;
+    }
+
+    .table-wrap {
+      max-height: 230px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      margin-top: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+
+    th,
+    td {
+      border-bottom: 1px solid var(--line);
+      padding: 6px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--panel-2);
+      position: sticky;
+      top: 0;
+    }
+
+    .msg {
+      margin-top: 8px;
+      font-size: 0.84rem;
+      min-height: 1.1em;
+    }
+
+    .ok {
+      color: #bff0a8;
+    }
+
+    .err {
+      color: #ffc5c5;
+    }
+
+    .full {
+      grid-column: 1 / -1;
+    }
+
+    .chart-grid {
+      display: grid;
+      gap: 10px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .chart-card {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px;
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .chart-card h3 {
+      font-size: 0.9rem;
+      margin-bottom: 8px;
+      color: var(--accent);
+    }
+
+    .chart-canvas {
+      width: 100%;
+      height: 260px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.12);
+      border: 1px solid var(--line);
+    }
+
+    .legend {
+      margin-top: 8px;
+      display: grid;
+      gap: 5px;
+      font-size: 0.82rem;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    .logout-btn {
+      border: 0;
+      border-radius: 8px;
+      padding: 7px 10px;
+      background: var(--warn);
+      color: #2a0f0f;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+
+    @media (max-width: 980px) {
+
+      .grid,
+      .two,
+      .chart-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .top {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div>
+        <h1>CIVIL MILITARY RECOVERY GRID - ADMIN DASHBOARD</h1>
+        <div class="sub">Admin: <strong id="adminName">Admin</strong></div>
+        <button id="logoutAdminBtn" class="logout-btn" type="button">Logout</button>
+      </div>
+      <div class="sub">Manage all database records used by user dashboard</div>
+    </header>
+
+    <section class="grid">
+      <div class="panel">
+        <h2>Routes (From/To)</h2>
+        <div class="two">
+          <div>
+            <label>From</label>
+            <input id="routeFrom" />
+          </div>
+          <div>
+            <label>To</label>
+            <input id="routeTo" />
+          </div>
+        </div>
+        <div class="row">
+          <button id="addRoute" class="btn-save" type="button">Add Route</button>
+          <button id="delRoute" class="btn-del" type="button">Delete Selected</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Select</th>
+                <th>From</th>
+                <th>To</th>
+              </tr>
+            </thead>
+            <tbody id="routeTable"></tbody>
+          </table>
+        </div>
+        <div id="routeMsg" class="msg"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Service Points</h2>
+        <div class="two">
+          <div>
+            <label>Type</label>
+            <select id="svcType">
+              <option value="army_det">Army Det</option>
+              <option value="military_recovery">Military Recovery</option>
+              <option value="civil_repair">Civil Repair</option>
+              <option value="civil_recovery">Civil Recovery</option>
+            </select>
+          </div>
+          <div>
+            <label>Name</label>
+            <input id="svcName" />
+          </div>
+        </div>
+        <div class="two" style="margin-top:8px;">
+          <div>
+            <label>Contact No</label>
+            <input id="svcContact" />
+          </div>
+          <div>
+            <label>Address</label>
+            <input id="svcAddress" />
+          </div>
+        </div>
+        <div class="two" style="margin-top:8px;">
+          <div>
+            <label>Latitude</label>
+            <input id="svcLat" type="number" step="any" />
+          </div>
+          <div>
+            <label>Longitude</label>
+            <input id="svcLon" type="number" step="any" />
+          </div>
+        </div>
+        <div class="row">
+          <button id="addService" class="btn-save" type="button">Add Service</button>
+          <button id="delService" class="btn-del" type="button">Delete Selected</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Select</th>
+                <th>Type</th>
+                <th>Name</th>
+                <th>Contact</th>
+                <th>Lat/Lon</th>
+              </tr>
+            </thead>
+            <tbody id="serviceTable"></tbody>
+          </table>
+        </div>
+        <div id="serviceMsg" class="msg"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Fault Catalog (Remedies + Spares)</h2>
+        <label>Fault Name</label>
+        <input id="faultName" />
+        <label style="margin-top:8px;">Remedy</label>
+        <textarea id="faultRemedy"></textarea>
+        <label style="margin-top:8px;">Spares (comma separated)</label>
+        <input id="faultSpares" placeholder="Spare1, Spare2, Spare3" />
+        <div class="row">
+          <button id="saveFault" class="btn-save" type="button">Add/Update Fault</button>
+          <button id="delFault" class="btn-del" type="button">Delete Fault</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Fault</th>
+                <th>Remedy</th>
+                <th>Spares</th>
+              </tr>
+            </thead>
+            <tbody id="faultTable"></tbody>
+          </table>
+        </div>
+        <div id="faultMsg" class="msg"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Incidents (Admin Access)</h2>
+        <div class="row">
+          <button id="refreshIncidents" class="btn-blue" type="button">Refresh</button>
+          <button id="clearIncidents" class="btn-del" type="button">Clear All Incidents</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Veh No</th>
+                <th>Type</th>
+                <th>Fault</th>
+                <th>Date/Time</th>
+                <th>Route</th>
+                <th>User</th>
+              </tr>
+            </thead>
+            <tbody id="incidentTable"></tbody>
+          </table>
+        </div>
+        <div id="incidentMsg" class="msg"></div>
+      </div>
+
+      <div class="panel full">
+        <h2>Fault Analytics</h2>
+        <div class="chart-grid">
+          <div class="chart-card">
+            <h3>Faults by Vehicle Type</h3>
+            <canvas id="vehicleFaultChart" class="chart-canvas"></canvas>
+            <div id="vehicleFaultLegend" class="legend"></div>
+          </div>
+          <div class="chart-card">
+            <h3>Faults by Route</h3>
+            <canvas id="routeFaultChart" class="chart-canvas"></canvas>
+            <div id="routeFaultLegend" class="legend"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel full">
+        <h2>Database Backup</h2>
+        <div class="row">
+          <button id="exportDb" class="btn-blue" type="button">Export JSON</button>
+          <input id="importDbFile" type="file" accept="application/json" />
+          <button id="importDb" class="btn-save" type="button">Import JSON</button>
+        </div>
+        <div id="backupMsg" class="msg"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const DB_KEY = "cmrg_db";
+    const admin = sessionStorage.getItem("cmrg_admin");
+    const token = sessionStorage.getItem("cmrg_token");
+    if (!admin) {
+      window.location.href = "index.html";
+    }
+    if (!token) {
+      sessionStorage.removeItem("cmrg_admin");
+      window.location.href = "index.html";
+    }
+    document.getElementById("adminName").textContent = admin;
+    document.getElementById("logoutAdminBtn").addEventListener("click", () => {
+      sessionStorage.removeItem("cmrg_admin");
+      sessionStorage.removeItem("cmrg_token");
+      window.location.href = "index.html";
+    });
+
+    const defaultDB = {
+      routes: [],
+      services: [],
+      faultCatalog: {},
+      incidents: []
+    };
+
+    function loadDB() {
+      const raw = localStorage.getItem(DB_KEY);
+      if (!raw) {
+        localStorage.setItem(DB_KEY, JSON.stringify(defaultDB));
+        return JSON.parse(JSON.stringify(defaultDB));
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        return {
+          routes: parsed.routes || [],
+          services: parsed.services || [],
+          faultCatalog: parsed.faultCatalog || {},
+          incidents: parsed.incidents || []
+        };
+      } catch {
+        localStorage.setItem(DB_KEY, JSON.stringify(defaultDB));
+        return JSON.parse(JSON.stringify(defaultDB));
+      }
+    }
+
+    let db = loadDB();
+    const q = (id) => document.getElementById(id);
+    const setMsg = (id, txt, ok = true) => {
+      const el = q(id);
+      el.textContent = txt;
+      el.className = "msg " + (ok ? "ok" : "err");
+    };
+
+    function saveDB() {
+      localStorage.setItem(DB_KEY, JSON.stringify(db));
+      fetch("/api/db", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify(db)
+      }).catch(() => {});
+    }
+
+    async function refreshFromServer() {
+      const res = await fetch("/api/db", {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error("Unable to fetch server database");
+      db = await res.json();
+      localStorage.setItem(DB_KEY, JSON.stringify(db));
+    }
+
+    function renderRoutes() {
+      q("routeTable").innerHTML = db.routes.map((r, i) =>
+        `<tr><td><input type="checkbox" data-idx="${i}" class="route-check"></td><td>${r.from}</td><td>${r.to}</td></tr>`
+      ).join("");
+    }
+
+    function renderServices() {
+      q("serviceTable").innerHTML = db.services.map((s, i) =>
+        `<tr><td><input type="checkbox" data-idx="${i}" class="svc-check"></td><td>${s.type}</td><td>${s.name}</td><td>${s.contact}</td><td>${s.lat}, ${s.lon}</td></tr>`
+      ).join("");
+    }
+
+    function renderFaults() {
+      const rows = Object.entries(db.faultCatalog).map(([name, info]) =>
+        `<tr><td>${name}</td><td>${info.remedy || ""}</td><td>${(info.spares || []).join(", ")}</td></tr>`
+      ).join("");
+      q("faultTable").innerHTML = rows;
+    }
+
+    function renderIncidents() {
+      const rows = db.incidents.flatMap((x) => {
+        const faults = Array.isArray(x.faultTypes) && x.faultTypes.length ? x.faultTypes : [x.faultType || ""];
+        return faults.map((fault) =>
+          `<tr><td>${x.vehNo || ""}</td><td>${x.vehType || ""}</td><td>${fault}</td><td>${x.date || ""} ${x.time || ""}</td><td>${x.routeFrom || ""} -> ${x.routeTo || ""}</td><td>${x.user || ""}</td></tr>`
+        );
+      });
+      q("incidentTable").innerHTML = rows.join("");
+      setMsg("incidentMsg", `Total incidents: ${db.incidents.length} | Total fault rows: ${rows.length}`, true);
+      renderFaultCharts();
+    }
+
+    function countBy(getKey) {
+      const counts = {};
+      db.incidents.forEach((item) => {
+        const key = getKey(item);
+        if (!key) return;
+        counts[key] = (counts[key] || 0) + 1;
+      });
+      return counts;
+    }
+
+    function drawPieChart(canvasId, legendId, counts, emptyText) {
+      const canvas = q(canvasId);
+      const legend = q(legendId);
+      const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      const total = entries.reduce((sum, [, val]) => sum + val, 0);
+      const colors = [
+        "#5aa8ff", "#ff8a8a", "#8fc874", "#ffd36a", "#c8a6ff",
+        "#79d9d3", "#ffb56b", "#b6d97a", "#e0a7c9", "#8ec7c1"
+      ];
+
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(240, Math.floor(rect.width * dpr));
+      canvas.height = Math.floor(260 * dpr);
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.scale(dpr, dpr);
+
+      const w = canvas.width / dpr;
+      const h = canvas.height / dpr;
+
+      if (!total) {
+        ctx.fillStyle = "#efe8d7";
+        ctx.font = "14px Segoe UI";
+        ctx.textAlign = "center";
+        ctx.fillText(emptyText, w / 2, h / 2);
+        legend.innerHTML = '<div class="legend-item">No data yet.</div>';
+        return;
+      }
+
+      const cx = w / 2;
+      const cy = h / 2;
+      const r = Math.min(w, h) * 0.34;
+      let start = -Math.PI / 2;
+      legend.innerHTML = "";
+
+      entries.forEach(([label, value], idx) => {
+        const slice = (value / total) * Math.PI * 2;
+        const color = colors[idx % colors.length];
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, r, start, start + slice);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = "#1d241d";
+        ctx.stroke();
+        start += slice;
+
+        const percent = ((value / total) * 100).toFixed(1);
+        legend.innerHTML += `<div class="legend-item"><span class="swatch" style="background:${color}"></span>${label}: ${value} (${percent}%)</div>`;
+      });
+    }
+
+    function renderFaultCharts() {
+      const byVehicleType = countBy((x) => x.vehType || "Unknown");
+      const byRoute = countBy((x) => {
+        if (!x.routeFrom || !x.routeTo) return "Unknown Route";
+        return `${x.routeFrom} -> ${x.routeTo}`;
+      });
+      drawPieChart("vehicleFaultChart", "vehicleFaultLegend", byVehicleType, "No vehicle fault data.");
+      drawPieChart("routeFaultChart", "routeFaultLegend", byRoute, "No route fault data.");
+    }
+
+    q("addRoute").addEventListener("click", () => {
+      const from = q("routeFrom").value.trim();
+      const to = q("routeTo").value.trim();
+      if (!from || !to) return setMsg("routeMsg", "From and To are required.", false);
+      db.routes.push({ from, to });
+      saveDB();
+      renderRoutes();
+      q("routeFrom").value = "";
+      q("routeTo").value = "";
+      setMsg("routeMsg", "Route added.");
+    });
+
+    q("delRoute").addEventListener("click", () => {
+      const selected = [...document.querySelectorAll(".route-check:checked")].map((x) => Number(x.dataset.idx));
+      if (!selected.length) return setMsg("routeMsg", "No route selected.", false);
+      db.routes = db.routes.filter((_, i) => !selected.includes(i));
+      saveDB();
+      renderRoutes();
+      setMsg("routeMsg", "Selected routes deleted.");
+    });
+
+    q("addService").addEventListener("click", () => {
+      const type = q("svcType").value;
+      const name = q("svcName").value.trim();
+      const contact = q("svcContact").value.trim();
+      const address = q("svcAddress").value.trim();
+      const lat = parseFloat(q("svcLat").value);
+      const lon = parseFloat(q("svcLon").value);
+      if (!name || !contact || !address || Number.isNaN(lat) || Number.isNaN(lon)) {
+        return setMsg("serviceMsg", "All service fields are required with valid lat/lon.", false);
+      }
+      db.services.push({ type, name, contact, address, lat, lon });
+      saveDB();
+      renderServices();
+      ["svcName", "svcContact", "svcAddress", "svcLat", "svcLon"].forEach((id) => q(id).value = "");
+      setMsg("serviceMsg", "Service point added.");
+    });
+
+    q("delService").addEventListener("click", () => {
+      const selected = [...document.querySelectorAll(".svc-check:checked")].map((x) => Number(x.dataset.idx));
+      if (!selected.length) return setMsg("serviceMsg", "No service selected.", false);
+      db.services = db.services.filter((_, i) => !selected.includes(i));
+      saveDB();
+      renderServices();
+      setMsg("serviceMsg", "Selected services deleted.");
+    });
+
+    q("saveFault").addEventListener("click", () => {
+      const name = q("faultName").value.trim();
+      const remedy = q("faultRemedy").value.trim();
+      const spares = q("faultSpares").value.split(",").map((s) => s.trim()).filter(Boolean);
+      if (!name || !remedy) return setMsg("faultMsg", "Fault name and remedy are required.", false);
+      db.faultCatalog[name] = { remedy, spares };
+      saveDB();
+      renderFaults();
+      q("faultName").value = "";
+      q("faultRemedy").value = "";
+      q("faultSpares").value = "";
+      setMsg("faultMsg", "Fault catalog updated.");
+    });
+
+    q("delFault").addEventListener("click", () => {
+      const name = q("faultName").value.trim();
+      if (!name || !db.faultCatalog[name]) return setMsg("faultMsg", "Enter an existing fault name to delete.", false);
+      delete db.faultCatalog[name];
+      saveDB();
+      renderFaults();
+      q("faultName").value = "";
+      q("faultRemedy").value = "";
+      q("faultSpares").value = "";
+      setMsg("faultMsg", "Fault deleted.");
+    });
+
+    q("refreshIncidents").addEventListener("click", async () => {
+      try {
+        await refreshFromServer();
+        renderRoutes();
+        renderServices();
+        renderFaults();
+        renderIncidents();
+      } catch {
+        setMsg("incidentMsg", "Could not refresh from server.", false);
+      }
+    });
+
+    q("clearIncidents").addEventListener("click", () => {
+      db.incidents = [];
+      saveDB();
+      renderIncidents();
+      setMsg("incidentMsg", "All incidents cleared.");
+    });
+
+    q("exportDb").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "cmrg-db-backup.json";
+      a.click();
+      URL.revokeObjectURL(url);
+      setMsg("backupMsg", "Database exported.");
+    });
+
+    q("importDb").addEventListener("click", () => {
+      const file = q("importDbFile").files?.[0];
+      if (!file) return setMsg("backupMsg", "Choose a JSON file first.", false);
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || "{}"));
+          db = {
+            routes: parsed.routes || [],
+            services: parsed.services || [],
+            faultCatalog: parsed.faultCatalog || {},
+            incidents: parsed.incidents || []
+          };
+          saveDB();
+          renderRoutes();
+          renderServices();
+          renderFaults();
+          renderIncidents();
+          setMsg("backupMsg", "Database imported.");
+        } catch {
+          setMsg("backupMsg", "Invalid JSON file.", false);
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    window.addEventListener("resize", renderFaultCharts);
+
+    async function bootstrapAdminDb() {
+      try {
+        await refreshFromServer();
+      } catch {
+        setMsg("backupMsg", "Server fetch failed. Showing local cached data.", false);
+      }
+      renderRoutes();
+      renderServices();
+      renderFaults();
+      renderIncidents();
+    }
+
+    bootstrapAdminDb();
+  </script>
+</body>
+
+</html>
