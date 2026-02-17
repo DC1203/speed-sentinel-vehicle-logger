@@ -1,0 +1,43 @@
+# dependencies
+node_modules/
+
+# env / secrets
+.env
+.env.*
+!.env.example
+
+# logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+
+# runtime / pid
+pids
+*.pid
+*.pid.lock
+
+# coverage / build
+coverage/
+dist/
+build/
+.tmp/
+temp/
+.cache/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# sqlite artifacts (legacy/local)
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+
+# uploads / generated files
+uploads/
+*.tmp

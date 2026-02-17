@@ -1709,12 +1709,14 @@
     }
     if (!authToken) {
       sessionStorage.removeItem("cmrg_user");
+      sessionStorage.removeItem("cmrg_role");
       window.location.href = "index.html";
     }
     document.getElementById("loggedUser").textContent = loggedUser;
     document.getElementById("logoutUserBtn").addEventListener("click", () => {
       sessionStorage.removeItem("cmrg_user");
       sessionStorage.removeItem("cmrg_token");
+      sessionStorage.removeItem("cmrg_role");
       window.location.href = "index.html";
     });
 

@@ -3,7 +3,7 @@
 This project now runs as:
 - Frontend: `index.html`, `user-dashboard.html`, `admin-dashboard.html`
 - Backend: `server.js` (Node + Express)
-- Database: `cmrg.sqlite` (SQLite with multiple tables)
+- Database: `PostgreSQL` or `MySQL` (via Knex)
 
 ## 1. Install dependencies
 
@@ -20,16 +20,22 @@ npm start
 Open:
 - `http://localhost:3000/index.html`
 
-## 3. Default login from DB
+## 3. User login setup (no default credentials)
 
-- User: `user001` / `User@123`
-- Admin: `admin001` / `Admin@123`
+- No default `user001/admin001` accounts are auto-created now.
+- Create your first admin by setting these env vars before startup:
+  - `BOOTSTRAP_ADMIN_USERNAME`
+  - `BOOTSTRAP_ADMIN_PASSWORD`
+- On server start, bootstrap admin is created only if no admin exists.
+- After first admin login, use Admin Dashboard -> `User Management` to create:
+  - multiple `user` accounts
+  - optional `editor` accounts (edit DB access)
 
-These are now validated by backend API (`/api/auth/login`) and not hardcoded checks.
+Passwords are always stored as bcrypt hashes (`password_hash`) and never stored as plain text.
 
 ## 4. Database tables created
 
-Backend creates these tables automatically in `cmrg.sqlite`:
+Backend creates these tables automatically in your configured SQL DB:
 - `users`
 - `routes`
 - `services`
@@ -49,7 +55,11 @@ Backend creates these tables automatically in `cmrg.sqlite`:
 
 - `POST /api/auth/login`
 - `GET /api/db`
-- `POST /api/db` (admin only)
+- `POST /api/db` (admin/editor)
+- `GET /api/users` (admin only)
+- `POST /api/users` (admin only)
+- `PATCH /api/users/:username` (admin only)
+- `DELETE /api/users/:username` (admin only)
 - `POST /api/incidents`
 - `GET /api/health`
 
@@ -69,6 +79,8 @@ Backend creates these tables automatically in `cmrg.sqlite`:
 
 ## 8. Notes
 
-- SQLite file is local to the server container. For long-term production durability, move to PostgreSQL/MySQL next.
+- Set `DB_CLIENT=postgres` or `DB_CLIENT=mysql`.
+- Provide `DB_URL` (recommended) or split DB env vars in `.env.example`.
 - Incident photos are uploaded to Cloudinary and only URL references are stored in DB.
 - API now includes rate limiting and request payload validation.
+- Exactly one admin is allowed by backend rules.

@@ -272,7 +272,7 @@
           <span>Show password</span>
         </div>
 
-        <button class="admin-btn" type="submit">Login as Admin</button>
+        <button class="admin-btn" type="submit">Login as Admin / Editor</button>
         <p class="msg" id="adminMsg"></p>
       </form>
     </section>
@@ -322,6 +322,7 @@
         msg.textContent = `User login successful for ${data.username}. Redirecting...`;
         msg.className = 'msg ok';
         sessionStorage.setItem('cmrg_user', data.username);
+        sessionStorage.setItem('cmrg_role', data.role);
         sessionStorage.removeItem('cmrg_admin');
         sessionStorage.setItem('cmrg_token', data.token);
         setTimeout(() => {
@@ -350,6 +351,7 @@
         msg.textContent = `Admin login successful for ${data.username}. Redirecting...`;
         msg.className = 'msg ok';
         sessionStorage.setItem('cmrg_admin', data.username);
+        sessionStorage.setItem('cmrg_role', data.role);
         sessionStorage.removeItem('cmrg_user');
         sessionStorage.setItem('cmrg_token', data.token);
         setTimeout(() => {

@@ -265,7 +265,7 @@
     <header class="top">
       <div>
         <h1>CIVIL MILITARY RECOVERY GRID - ADMIN DASHBOARD</h1>
-        <div class="sub">Admin: <strong id="adminName">Admin</strong></div>
+        <div class="sub">Operator: <strong id="adminName">Admin</strong> (<span id="operatorRole">admin</span>)</div>
         <button id="logoutAdminBtn" class="logout-btn" type="button">Logout</button>
       </div>
       <div class="sub">Manage all database records used by user dashboard</div>
@@ -389,7 +389,7 @@
       </div>
 
       <div class="panel">
-        <h2>Incidents (Admin Access)</h2>
+        <h2>Incidents (Edit Access)</h2>
         <div class="row">
           <button id="refreshIncidents" class="btn-blue" type="button">Refresh</button>
           <button id="clearIncidents" class="btn-del" type="button">Clear All Incidents</button>
@@ -410,6 +410,46 @@
           </table>
         </div>
         <div id="incidentMsg" class="msg"></div>
+      </div>
+
+      <div class="panel">
+        <h2>User Management (Admin Only)</h2>
+        <div class="two">
+          <div>
+            <label>Username</label>
+            <input id="newUsername" placeholder="user002" />
+          </div>
+          <div>
+            <label>Role</label>
+            <select id="newUserRole">
+              <option value="user">user</option>
+              <option value="editor">editor</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:8px;">
+          <label>Password</label>
+          <input id="newUserPassword" type="password" placeholder="Set password" />
+        </div>
+        <div class="row">
+          <button id="createUserBtn" class="btn-save" type="button">Create User</button>
+          <button id="updateUserBtn" class="btn-blue" type="button">Update User</button>
+          <button id="deleteUserBtn" class="btn-del" type="button">Delete User</button>
+          <button id="refreshUsersBtn" class="btn-blue" type="button">Refresh Users</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Username</th>
+                <th>Role</th>
+                <th>Created</th>
+              </tr>
+            </thead>
+            <tbody id="usersTable"></tbody>
+          </table>
+        </div>
+        <div id="usersMsg" class="msg"></div>
       </div>
 
       <div class="panel full">
@@ -444,17 +484,22 @@
     const DB_KEY = "cmrg_db";
     const admin = sessionStorage.getItem("cmrg_admin");
     const token = sessionStorage.getItem("cmrg_token");
+    const role = sessionStorage.getItem("cmrg_role") || "admin";
+    const isAdmin = role === "admin";
     if (!admin) {
       window.location.href = "index.html";
     }
     if (!token) {
       sessionStorage.removeItem("cmrg_admin");
+      sessionStorage.removeItem("cmrg_role");
       window.location.href = "index.html";
     }
     document.getElementById("adminName").textContent = admin;
+    document.getElementById("operatorRole").textContent = role;
     document.getElementById("logoutAdminBtn").addEventListener("click", () => {
       sessionStorage.removeItem("cmrg_admin");
       sessionStorage.removeItem("cmrg_token");
+      sessionStorage.removeItem("cmrg_role");
       window.location.href = "index.html";
     });
 
@@ -493,6 +538,17 @@
       el.className = "msg " + (ok ? "ok" : "err");
     };
 
+    const userActionButtons = ["createUserBtn", "updateUserBtn", "deleteUserBtn", "refreshUsersBtn"];
+    if (!isAdmin) {
+      setMsg("usersMsg", "Only admin can manage users.", false);
+      userActionButtons.forEach((id) => {
+        q(id).disabled = true;
+      });
+      ["newUsername", "newUserPassword", "newUserRole"].forEach((id) => {
+        q(id).disabled = true;
+      });
+    }
+
     function saveDB() {
       localStorage.setItem(DB_KEY, JSON.stringify(db));
       fetch("/api/db", {
@@ -512,6 +568,102 @@
       if (!res.ok) throw new Error("Unable to fetch server database");
       db = await res.json();
       localStorage.setItem(DB_KEY, JSON.stringify(db));
+    }
+
+    function readUserForm() {
+      return {
+        username: q("newUsername").value.trim(),
+        password: q("newUserPassword").value,
+        role: q("newUserRole").value
+      };
+    }
+
+    function renderUsers(users) {
+      q("usersTable").innerHTML = users.map((u) => {
+        const created = String(u.created_at || "").replace("T", " ").replace("Z", "");
+        return `<tr><td>${u.username}</td><td>${u.role}</td><td>${created}</td></tr>`;
+      }).join("");
+    }
+
+    async function refreshUsers() {
+      if (!isAdmin) return;
+      const res = await fetch("/api/users", {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Unable to load users");
+      renderUsers(Array.isArray(data.users) ? data.users : []);
+      setMsg("usersMsg", `Users loaded: ${(data.users || []).length}`, true);
+    }
+
+    async function createUser() {
+      if (!isAdmin) return;
+      const form = readUserForm();
+      if (!form.username || !form.password || !form.role) {
+        setMsg("usersMsg", "Username, password and role are required.", false);
+        return;
+      }
+      const res = await fetch("/api/users", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify(form)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Create user failed");
+      q("newUserPassword").value = "";
+      setMsg("usersMsg", "User created.", true);
+      await refreshUsers();
+    }
+
+    async function updateUser() {
+      if (!isAdmin) return;
+      const form = readUserForm();
+      if (!form.username) {
+        setMsg("usersMsg", "Username is required to update.", false);
+        return;
+      }
+      const patch = {};
+      if (form.password) patch.password = form.password;
+      if (form.role) patch.role = form.role;
+      if (!Object.keys(patch).length) {
+        setMsg("usersMsg", "Provide password and/or role to update.", false);
+        return;
+      }
+
+      const res = await fetch(`/api/users/${encodeURIComponent(form.username)}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify(patch)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Update user failed");
+      q("newUserPassword").value = "";
+      setMsg("usersMsg", "User updated.", true);
+      await refreshUsers();
+    }
+
+    async function deleteUser() {
+      if (!isAdmin) return;
+      const username = q("newUsername").value.trim();
+      if (!username) {
+        setMsg("usersMsg", "Username is required to delete.", false);
+        return;
+      }
+      const res = await fetch(`/api/users/${encodeURIComponent(username)}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Delete user failed");
+      q("newUserPassword").value = "";
+      setMsg("usersMsg", "User deleted.", true);
+      await refreshUsers();
     }
 
     function renderRoutes() {
@@ -713,6 +865,38 @@
       setMsg("incidentMsg", "All incidents cleared.");
     });
 
+    q("refreshUsersBtn").addEventListener("click", async () => {
+      try {
+        await refreshUsers();
+      } catch (err) {
+        setMsg("usersMsg", err.message || "Could not refresh users.", false);
+      }
+    });
+
+    q("createUserBtn").addEventListener("click", async () => {
+      try {
+        await createUser();
+      } catch (err) {
+        setMsg("usersMsg", err.message || "Could not create user.", false);
+      }
+    });
+
+    q("updateUserBtn").addEventListener("click", async () => {
+      try {
+        await updateUser();
+      } catch (err) {
+        setMsg("usersMsg", err.message || "Could not update user.", false);
+      }
+    });
+
+    q("deleteUserBtn").addEventListener("click", async () => {
+      try {
+        await deleteUser();
+      } catch (err) {
+        setMsg("usersMsg", err.message || "Could not delete user.", false);
+      }
+    });
+
     q("exportDb").addEventListener("click", () => {
       const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
@@ -762,6 +946,13 @@
       renderServices();
       renderFaults();
       renderIncidents();
+      try {
+        await refreshUsers();
+      } catch {
+        if (isAdmin) {
+          setMsg("usersMsg", "Could not load users.", false);
+        }
+      }
     }
 
     bootstrapAdminDb();
