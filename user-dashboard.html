@@ -2628,6 +2628,7 @@
 
       db.incidents.push(incident);
       saveDB();
+      let photoWarnings = [];
       try {
         const apiRes = await fetch("/api/incidents", {
           method: "POST",
@@ -2641,11 +2642,20 @@
           const errData = await apiRes.json().catch(() => ({}));
           throw new Error(errData.error || "Server rejected incident");
         }
+        const apiData = await apiRes.json().catch(() => ({}));
+        if (Array.isArray(apiData.photoUploadErrors)) {
+          photoWarnings = apiData.photoUploadErrors.filter(Boolean);
+        }
       } catch (err) {
+        await downloadIncidentPdf(incident);
         msg.textContent = `Incident saved locally but server sync failed: ${err.message || "unknown error"}`;
         return;
       }
-      msg.textContent = "Incident saved to database. Remedies and spares auto-generated.";
+      if (photoWarnings.length) {
+        msg.textContent = `Incident saved to database, but some photos failed to upload: ${photoWarnings.join(" | ")}`;
+      } else {
+        msg.textContent = "Incident saved to database. Remedies and spares auto-generated.";
+      }
       renderAutoRemedy(autoRemedyBundle);
       document.getElementById("remedyText").innerHTML = autoRemedyBundle.remedies.length
         ? autoRemedyBundle.remedies.map((line) => `<div>${line}</div>`).join("")

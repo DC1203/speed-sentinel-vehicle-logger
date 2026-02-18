@@ -20,10 +20,10 @@ const DB_USER = String(process.env.DB_USER || "").trim();
 const DB_PASSWORD = String(process.env.DB_PASSWORD || "").trim();
 const DB_SSL = String(process.env.DB_SSL || "false").toLowerCase() === "true";
 
-const CLOUDINARY_CLOUD_NAME = process.env.CLOUDINARY_CLOUD_NAME || "";
-const CLOUDINARY_API_KEY = process.env.CLOUDINARY_API_KEY || "";
-const CLOUDINARY_API_SECRET = process.env.CLOUDINARY_API_SECRET || "";
-const CLOUDINARY_FOLDER = process.env.CLOUDINARY_FOLDER || "cmrg";
+const CLOUDINARY_CLOUD_NAME = String(process.env.CLOUDINARY_CLOUD_NAME || "").trim();
+const CLOUDINARY_API_KEY = String(process.env.CLOUDINARY_API_KEY || "").trim();
+const CLOUDINARY_API_SECRET = String(process.env.CLOUDINARY_API_SECRET || "").trim();
+const CLOUDINARY_FOLDER = String(process.env.CLOUDINARY_FOLDER || "cmrg").trim();
 
 const BOOTSTRAP_ADMIN_USERNAME = String(process.env.BOOTSTRAP_ADMIN_USERNAME || "").trim();
 const BOOTSTRAP_ADMIN_PASSWORD = String(process.env.BOOTSTRAP_ADMIN_PASSWORD || "").trim();
@@ -652,12 +652,20 @@ app.post("/api/incidents", requireAuth, async (req, res) => {
   try {
     const incident = check.incident;
     let uploadedPhotos = [];
+    const photoUploadErrors = [];
     if (incident.photos.length) {
-      if (!cloudinaryEnabled()) return res.status(500).json({ error: "Photo storage is not configured on server." });
-      for (let i = 0; i < incident.photos.length; i += 1) {
-        const p = incident.photos[i];
-        const url = await uploadImageToCloudinary(p.dataUrl, incident.id, i + 1);
-        uploadedPhotos.push({ photoUrl: url, shotType: p.shotType || "", viewAngle: p.viewAngle || "", evidence: p.evidence || "" });
+      if (!cloudinaryEnabled()) {
+        photoUploadErrors.push("Photo storage is not configured on server.");
+      } else {
+        for (let i = 0; i < incident.photos.length; i += 1) {
+          const p = incident.photos[i];
+          try {
+            const url = await uploadImageToCloudinary(p.dataUrl, incident.id, i + 1);
+            uploadedPhotos.push({ photoUrl: url, shotType: p.shotType || "", viewAngle: p.viewAngle || "", evidence: p.evidence || "" });
+          } catch (err) {
+            photoUploadErrors.push(`Photo ${i + 1}: ${err?.message || "upload failed"}`);
+          }
+        }
       }
     }
 
@@ -672,7 +680,7 @@ app.post("/api/incidents", requireAuth, async (req, res) => {
     }
 
     await insertIncident(incident);
-    res.json({ ok: true, id: incident.id, photoCount: uploadedPhotos.length });
+    res.json({ ok: true, id: incident.id, photoCount: uploadedPhotos.length, photoUploadErrors });
   } catch (err) {
     res.status(500).json({ error: err?.message || "Incident save failed" });
   }
