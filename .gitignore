@@ -5,6 +5,12 @@ node_modules/
 .env
 .env.*
 !.env.example
+.envrc
+*.pem
+*.key
+*.p12
+*.pfx
+secrets.*
 
 # logs
 npm-debug.log*
@@ -41,3 +47,4 @@ Thumbs.db
 # uploads / generated files
 uploads/
 *.tmp
+cmrg-db-backup*.json

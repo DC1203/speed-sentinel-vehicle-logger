@@ -20,10 +20,11 @@ const DB_USER = String(process.env.DB_USER || "").trim();
 const DB_PASSWORD = String(process.env.DB_PASSWORD || "").trim();
 const DB_SSL = String(process.env.DB_SSL || "false").toLowerCase() === "true";
 
-const CLOUDINARY_CLOUD_NAME = String(process.env.CLOUDINARY_CLOUD_NAME || "").trim();
-const CLOUDINARY_API_KEY = String(process.env.CLOUDINARY_API_KEY || "").trim();
-const CLOUDINARY_API_SECRET = String(process.env.CLOUDINARY_API_SECRET || "").trim();
-const CLOUDINARY_FOLDER = String(process.env.CLOUDINARY_FOLDER || "cmrg").trim();
+const cleanEnv = (v) => String(v || "").trim().replace(/^["']|["']$/g, "");
+const CLOUDINARY_CLOUD_NAME = cleanEnv(process.env.CLOUDINARY_CLOUD_NAME);
+const CLOUDINARY_API_KEY = cleanEnv(process.env.CLOUDINARY_API_KEY);
+const CLOUDINARY_API_SECRET = cleanEnv(process.env.CLOUDINARY_API_SECRET);
+const CLOUDINARY_FOLDER = cleanEnv(process.env.CLOUDINARY_FOLDER || "cmrg");
 
 const BOOTSTRAP_ADMIN_USERNAME = String(process.env.BOOTSTRAP_ADMIN_USERNAME || "").trim();
 const BOOTSTRAP_ADMIN_PASSWORD = String(process.env.BOOTSTRAP_ADMIN_PASSWORD || "").trim();
@@ -286,7 +287,7 @@ function cloudinarySignature(params) {
 
 async function uploadImageToCloudinary(dataUrl, incidentId, index) {
   const timestamp = Math.floor(Date.now() / 1000);
-  const publicId = `${CLOUDINARY_FOLDER}/incident_${incidentId}_${index}_${Date.now()}`;
+  const publicId = `incident_${incidentId}_${index}_${Date.now()}`;
   const signature = cloudinarySignature({ folder: CLOUDINARY_FOLDER, public_id: publicId, timestamp });
 
   const form = new FormData();
