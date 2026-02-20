@@ -40,6 +40,18 @@
       gap: 12px;
     }
 
+    .page-logo-wrap {
+      display: flex;
+      justify-content: center;
+    }
+
+    .page-logo {
+      width: clamp(88px, 10vw, 130px);
+      height: auto;
+      object-fit: contain;
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+    }
+
     .top {
       background: rgba(21, 28, 21, 0.9);
       border: 1px solid var(--line);
@@ -262,6 +274,9 @@
 
 <body>
   <div class="wrap">
+    <div class="page-logo-wrap">
+      <img class="page-logo" src="logo.png" alt="CMRG Logo" />
+    </div>
     <header class="top">
       <div>
         <h1>CIVIL MILITARY RECOVERY GRID - ADMIN DASHBOARD</h1>

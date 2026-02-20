@@ -92,6 +92,19 @@
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
     }
 
+    .page-logo-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+
+    .page-logo {
+      width: clamp(88px, 10vw, 132px);
+      height: auto;
+      object-fit: contain;
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+    }
+
     .heading {
       text-align: center;
       margin-bottom: 20px;
@@ -233,6 +246,9 @@
   <div class="bg bg-three"></div>
 
   <main class="container">
+    <div class="page-logo-wrap">
+      <img class="page-logo" src="logo.png" alt="CMRG Logo" />
+    </div>
     <section class="heading">
       <h1>CIVIL MILITARY RECOVERY GRID</h1>
       <p>Separate sign-in for users and administrators</p>
