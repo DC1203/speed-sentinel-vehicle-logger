@@ -374,6 +374,7 @@
           </table>
         </div>
         <div id="serviceMsg" class="msg"></div>
+        <div id="serviceValidation" class="msg"></div>
       </div>
 
       <div class="panel">
@@ -691,6 +692,45 @@
       q("serviceTable").innerHTML = db.services.map((s, i) =>
         `<tr><td><input type="checkbox" data-idx="${i}" class="svc-check"></td><td>${s.type}</td><td>${s.name}</td><td>${s.contact}</td><td>${s.lat}, ${s.lon}</td></tr>`
       ).join("");
+
+      const invalidRows = [];
+      let validCount = 0;
+      db.services.forEach((s, i) => {
+        const lat = Number(s?.lat);
+        const lon = Number(s?.lon);
+        const issues = [];
+        if (Number.isNaN(lat)) issues.push("Latitude is not numeric");
+        if (Number.isNaN(lon)) issues.push("Longitude is not numeric");
+        if (!Number.isNaN(lat) && (lat < -90 || lat > 90)) issues.push("Latitude out of range (-90 to 90)");
+        if (!Number.isNaN(lon) && (lon < -180 || lon > 180)) issues.push("Longitude out of range (-180 to 180)");
+        if (!issues.length) {
+          validCount += 1;
+          return;
+        }
+        invalidRows.push({
+          index: i + 1,
+          name: s?.name || "(Unnamed service)",
+          type: s?.type || "(No type)",
+          lat: s?.lat,
+          lon: s?.lon,
+          issues
+        });
+      });
+
+      if (!db.services.length) {
+        q("serviceValidation").innerHTML = "";
+        return;
+      }
+
+      if (!invalidRows.length) {
+        q("serviceValidation").innerHTML = `Service coordinate validation: ${validCount}/${db.services.length} entries valid for map plotting.`;
+        return;
+      }
+
+      q("serviceValidation").innerHTML = `Service coordinate validation: ${validCount}/${db.services.length} entries valid. ${invalidRows.length} invalid row(s) will not map.<br/>` +
+        invalidRows.map((r) =>
+          `Row ${r.index} (${r.type}) ${r.name} - Lat/Lon: ${r.lat}, ${r.lon} - ${r.issues.join("; ")}`
+        ).join("<br/>");
     }
 
     function renderFaults() {

@@ -1824,7 +1824,22 @@
       const exact = keys.find((k) => normalizeKey(k) === target);
       if (exact) return exact;
       const contains = keys.find((k) => normalizeKey(k).includes(target) || target.includes(normalizeKey(k)));
-      return contains || null;
+      if (contains) return contains;
+
+      // Last-resort fuzzy match for variant labels like "Overheating in traffic" -> "Engine Overheating".
+      const targetTokens = new Set(target.split(" ").filter((t) => t.length > 3));
+      let bestKey = null;
+      let bestScore = 0;
+      keys.forEach((k) => {
+        const keyTokens = new Set(normalizeKey(k).split(" ").filter((t) => t.length > 3));
+        let overlap = 0;
+        targetTokens.forEach((t) => { if (keyTokens.has(t)) overlap += 1; });
+        if (overlap > bestScore) {
+          bestScore = overlap;
+          bestKey = k;
+        }
+      });
+      return bestScore > 0 ? bestKey : null;
     }
 
     function buildAutoRemedyBundle(faults) {
@@ -1861,6 +1876,17 @@
       spareList.innerHTML = bundle.spares.length
         ? bundle.spares.map((s) => `<div class="item">${s}</div>`).join("")
         : '<div class="item">No spares identified from current catalog mapping.</div>';
+    }
+
+    function resolveIncidentSpares(incident) {
+      const existing = Array.isArray(incident?.autoSpares) ? incident.autoSpares.filter(Boolean) : [];
+      if (existing.length) return [...new Set(existing)];
+
+      const faults = Array.isArray(incident?.faultTypes) && incident.faultTypes.length
+        ? incident.faultTypes
+        : [incident?.faultType].filter(Boolean);
+      const category = incident?.faultCategory ? [incident.faultCategory] : [];
+      return buildAutoRemedyBundle([...faults, ...category]).spares;
     }
 
     async function convertImageToJpeg(dataUrl) {
@@ -1985,7 +2011,7 @@
       addBlock("Location (Lat, Lon)", `${incident.lat ?? ""}, ${incident.lon ?? ""}`);
       addBlock("Route", `${incident.routeFrom || ""} -> ${incident.routeTo || ""}`);
       addBlock("Auto Remedies", (incident.autoRemedies || []).join(" | "));
-      addBlock("Spares Required", (incident.autoSpares || []).join(", "));
+      addBlock("Spares Required", resolveIncidentSpares(incident).join(", "));
 
       const photoLines = (incident.photos || []).map((p, i) => {
         return `Photo ${i + 1}: Shot=${p.shotType || "-"}, Angle=${p.viewAngle || "-"}, Evidence=${p.evidence || "-"}`;
@@ -2064,8 +2090,22 @@
       }
 
       list.innerHTML = ranked.map(([fault, count]) => {
-        const spares = db.faultCatalog[fault]?.spares || [];
-        return `<div class="item"><strong>${fault}</strong> (recurring count: ${count})<br/>Recommended spares: ${spares.join(", ")}</div>`;
+        const spareSet = new Set();
+        const matchKey = findCatalogFaultKey(fault);
+        if (matchKey && db.faultCatalog[matchKey]) {
+          (db.faultCatalog[matchKey].spares || []).forEach((sp) => spareSet.add(sp));
+        }
+
+        // Fallback for older incidents or renamed fault labels: use saved auto-spares from matching route incidents.
+        routeIncidents.forEach((x) => {
+          const faults = Array.isArray(x.faultTypes) && x.faultTypes.length ? x.faultTypes : (x.faultType ? [x.faultType] : []);
+          const hasFault = faults.some((f) => normalizeKey(f) === normalizeKey(fault));
+          if (!hasFault) return;
+          resolveIncidentSpares(x).forEach((sp) => spareSet.add(sp));
+        });
+
+        const spares = Array.from(spareSet);
+        return `<div class="item"><strong>${fault}</strong> (recurring count: ${count})<br/>Recommended spares: ${spares.length ? spares.join(", ") : "No spares mapped in catalog yet."}</div>`;
       }).join("");
     }
 
@@ -2109,18 +2149,59 @@
       incidentMarkers.clearLayers();
       const list = document.getElementById("serviceList");
 
+      const validServices = db.services
+        .map((s) => ({ ...s, lat: Number(s.lat), lon: Number(s.lon) }))
+        .filter((s) => !Number.isNaN(s.lat) && !Number.isNaN(s.lon));
+
+      // Always show all saved service locations on the map.
+      validServices.forEach((s) => {
+        addCircleMarker(
+          s.lat,
+          s.lon,
+          markerColor(s.type),
+          `${s.name}<br/>POC: ${s.pocName || "Duty Officer"}<br/>Phone: ${s.phone || s.contact || "-"}<br/>Address: ${s.address || "-"}<br/>Lat/Lon: ${s.lat}, ${s.lon}`
+        ).addTo(serviceMarkers);
+      });
+
       const referenceIncident = [...db.incidents]
         .reverse()
         .find((x) => x.lat !== null && x.lon !== null && !Number.isNaN(Number(x.lat)) && !Number.isNaN(Number(x.lon)));
       if (!referenceIncident) {
-        list.innerHTML = '<div class="item">Submit an incident with valid location to view all resources within 20 km.</div>';
+        const greenServices = validServices.filter((s) => s.type === "army_det" || s.type === "military_recovery");
+        const yellowServices = validServices.filter((s) => s.type === "civil_repair");
+        const blueServices = validServices.filter((s) => s.type === "civil_recovery");
+
+        const renderServiceCards = (services) => {
+          if (!services.length) return '<div class="item">No saved resources in this group.</div>';
+          return services.map((s) => {
+            const kind = s.type.replace("_", " ").toUpperCase();
+            return `<div class="item"><strong>${kind}</strong><br/>Org Name: ${s.name}<br/>Point of Contact: ${s.pocName || "Duty Officer"}<br/>Phone: ${s.phone || s.contact || "-"}<br/>Address: ${s.address || "-"}<br/>Lat/Lon: ${s.lat}, ${s.lon}</div>`;
+          }).join("");
+        };
+
+        list.innerHTML = `<div class="item">Showing all saved resources on map. Submit an incident with valid location to see the 20 km proximity grouping.</div>
+          <div class="prox-section-title">Saved Service Resources</div>
+          <div class="prox-grid">
+            <div class="prox-block prox-green">
+              <h3>Army Det / Military Recovery</h3>
+              ${renderServiceCards(greenServices)}
+            </div>
+            <div class="prox-block prox-yellow">
+              <h3>Civil Repair</h3>
+              ${renderServiceCards(yellowServices)}
+            </div>
+            <div class="prox-block prox-blue">
+              <h3>Civil Recovery</h3>
+              ${renderServiceCards(blueServices)}
+            </div>
+          </div>`;
         return;
       }
 
       const refLat = Number(referenceIncident.lat);
       const refLon = Number(referenceIncident.lon);
 
-      const nearbyServices = db.services
+      const nearbyServices = validServices
         .map((s) => ({ ...s, distance: haversineKm(refLat, refLon, s.lat, s.lon) }))
         .filter((s) => s.distance <= 20)
         .sort((a, b) => a.distance - b.distance);
@@ -2130,14 +2211,6 @@
         .filter((x) => x.lat !== null && x.lon !== null && x.distance <= 20)
         .sort((a, b) => a.distance - b.distance);
 
-      nearbyServices.forEach((s) => {
-        addCircleMarker(
-          s.lat,
-          s.lon,
-          markerColor(s.type),
-          `${s.name}<br/>POC: ${s.pocName || "Duty Officer"}<br/>Phone: ${s.phone || s.contact || "-"}<br/>Address: ${s.address || "-"}<br/>Lat/Lon: ${s.lat}, ${s.lon}`
-        ).addTo(serviceMarkers);
-      });
       nearbyIncidents.forEach((inc) => {
         const faultList = Array.isArray(inc.faultTypes) && inc.faultTypes.length ? inc.faultTypes : [inc.faultType].filter(Boolean);
         addCircleMarker(
@@ -2754,8 +2827,6 @@
 
     if (state.currentLat !== null && state.currentLon !== null) {
       setIncidentCoords(state.currentLat, state.currentLon);
-    } else {
-      detectIncidentCoords(null);
     }
 
     document.getElementById("getRemedyBtn").addEventListener("click", () => {
