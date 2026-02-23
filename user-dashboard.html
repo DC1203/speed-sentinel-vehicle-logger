@@ -2163,10 +2163,16 @@
         ).addTo(serviceMarkers);
       });
 
+      const hasCurrentCoords =
+        state.currentLat !== null &&
+        state.currentLon !== null &&
+        !Number.isNaN(Number(state.currentLat)) &&
+        !Number.isNaN(Number(state.currentLon));
       const referenceIncident = [...db.incidents]
         .reverse()
         .find((x) => x.lat !== null && x.lon !== null && !Number.isNaN(Number(x.lat)) && !Number.isNaN(Number(x.lon)));
-      if (!referenceIncident) {
+
+      if (!hasCurrentCoords && !referenceIncident) {
         const greenServices = validServices.filter((s) => s.type === "army_det" || s.type === "military_recovery");
         const yellowServices = validServices.filter((s) => s.type === "civil_repair");
         const blueServices = validServices.filter((s) => s.type === "civil_recovery");
@@ -2198,8 +2204,8 @@
         return;
       }
 
-      const refLat = Number(referenceIncident.lat);
-      const refLon = Number(referenceIncident.lon);
+      const refLat = hasCurrentCoords ? Number(state.currentLat) : Number(referenceIncident.lat);
+      const refLon = hasCurrentCoords ? Number(state.currentLon) : Number(referenceIncident.lon);
 
       const nearbyServices = validServices
         .map((s) => ({ ...s, distance: haversineKm(refLat, refLon, s.lat, s.lon) }))
