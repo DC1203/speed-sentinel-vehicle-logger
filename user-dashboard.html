@@ -2273,7 +2273,13 @@
       setIncidentCoords(state.currentLat, state.currentLon);
 
       if (!userMarker) {
-        userMarker = L.marker([state.currentLat, state.currentLon]).addTo(map).bindPopup("Current user location");
+        userMarker = L.circleMarker([state.currentLat, state.currentLon], {
+          radius: 9,
+          color: "#ffffff",
+          fillColor: "#ff4e4e",
+          fillOpacity: 0.95,
+          weight: 2
+        }).addTo(map).bindPopup("Current user location");
       } else {
         userMarker.setLatLng([state.currentLat, state.currentLon]);
       }
