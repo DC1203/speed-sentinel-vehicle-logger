@@ -485,6 +485,29 @@
       </div>
 
       <div class="panel full">
+        <h2>Speed Logs (All Users)</h2>
+        <div class="row">
+          <button id="refreshSpeedLogsAdmin" class="btn-blue" type="button">Refresh Speed Logs</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>User ID</th>
+                <th>Date</th>
+                <th>Start Time</th>
+                <th>Stop Time</th>
+                <th>Average Speed (km/h)</th>
+                <th>Above 60 Count</th>
+              </tr>
+            </thead>
+            <tbody id="speedLogsTable"></tbody>
+          </table>
+        </div>
+        <div id="speedLogsMsg" class="msg"></div>
+      </div>
+
+      <div class="panel full">
         <h2>Database Backup</h2>
         <div class="row">
           <button id="exportDb" class="btn-blue" type="button">Export JSON</button>
@@ -523,7 +546,8 @@
       routes: [],
       services: [],
       faultCatalog: {},
-      incidents: []
+      incidents: [],
+      speedLogs: []
     };
 
     function loadDB() {
@@ -538,7 +562,8 @@
           routes: parsed.routes || [],
           services: parsed.services || [],
           faultCatalog: parsed.faultCatalog || {},
-          incidents: parsed.incidents || []
+          incidents: parsed.incidents || [],
+          speedLogs: Array.isArray(parsed.speedLogs) ? parsed.speedLogs : []
         };
       } catch {
         localStorage.setItem(DB_KEY, JSON.stringify(defaultDB));
@@ -583,6 +608,7 @@
       });
       if (!res.ok) throw new Error("Unable to fetch server database");
       db = await res.json();
+      if (!Array.isArray(db.speedLogs)) db.speedLogs = [];
       localStorage.setItem(DB_KEY, JSON.stringify(db));
     }
 
@@ -752,6 +778,43 @@
       renderFaultCharts();
     }
 
+    function formatDateOnly(value) {
+      if (!value) return "";
+      const d = new Date(value);
+      return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleDateString();
+    }
+
+    function formatTimeOnly(value) {
+      if (!value) return "";
+      const d = new Date(value);
+      return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleTimeString();
+    }
+
+    function renderSpeedLogsAdmin() {
+      const logs = Array.isArray(db.speedLogs) ? db.speedLogs : [];
+      const rows = [...logs]
+        .sort((a, b) => new Date(b.startAt || 0) - new Date(a.startAt || 0))
+        .map((log) => {
+          const startAt = log.startAt || "";
+          const stopAt = log.stopAt || "";
+          const avg = Number(log.averageSpeedKmh ?? log.averageSpeed ?? 0);
+          const above60 = Number(log.above60Count ?? log.over60Count ?? 0);
+          return `<tr>
+            <td>${log.userId || log.user || ""}</td>
+            <td>${formatDateOnly(log.date || startAt)}</td>
+            <td>${formatTimeOnly(startAt)}</td>
+            <td>${formatTimeOnly(stopAt)}</td>
+            <td>${Number.isFinite(avg) ? avg.toFixed(2) : "0.00"}</td>
+            <td>${Number.isFinite(above60) ? above60 : 0}</td>
+          </tr>`;
+        });
+
+      q("speedLogsTable").innerHTML = rows.length
+        ? rows.join("")
+        : `<tr><td colspan="6">No speed logs available yet.</td></tr>`;
+      setMsg("speedLogsMsg", `Total speed sessions: ${logs.length}`, true);
+    }
+
     function countBy(getKey) {
       const counts = {};
       db.incidents.forEach((item) => {
@@ -908,8 +971,21 @@
         renderServices();
         renderFaults();
         renderIncidents();
+        renderSpeedLogsAdmin();
       } catch {
         setMsg("incidentMsg", "Could not refresh from server.", false);
+      }
+    });
+
+    q("refreshSpeedLogsAdmin").addEventListener("click", async () => {
+      try {
+        await refreshFromServer();
+        renderSpeedLogsAdmin();
+        setMsg("speedLogsMsg", "Speed logs refreshed from server.", true);
+      } catch {
+        db = loadDB();
+        renderSpeedLogsAdmin();
+        setMsg("speedLogsMsg", "Could not refresh from server. Showing local cached speed logs.", false);
       }
     });
 
@@ -974,13 +1050,15 @@
             routes: parsed.routes || [],
             services: parsed.services || [],
             faultCatalog: parsed.faultCatalog || {},
-            incidents: parsed.incidents || []
+            incidents: parsed.incidents || [],
+            speedLogs: Array.isArray(parsed.speedLogs) ? parsed.speedLogs : []
           };
           saveDB();
           renderRoutes();
           renderServices();
           renderFaults();
           renderIncidents();
+          renderSpeedLogsAdmin();
           setMsg("backupMsg", "Database imported.");
         } catch {
           setMsg("backupMsg", "Invalid JSON file.", false);
@@ -1001,6 +1079,7 @@
       renderServices();
       renderFaults();
       renderIncidents();
+      renderSpeedLogsAdmin();
       try {
         await refreshUsers();
       } catch {

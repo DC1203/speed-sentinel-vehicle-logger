@@ -314,6 +314,95 @@
 
     .hidden { display: none; }
 
+    .speed-card {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      margin-top: 10px;
+    }
+
+    .speed-kpi {
+      display: grid;
+      gap: 10px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin-top: 10px;
+    }
+
+    .speed-kpi .item {
+      min-height: 66px;
+    }
+
+    .speed-value {
+      font-size: 1.35rem;
+      font-weight: 800;
+      margin-top: 4px;
+    }
+
+    .speed-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+
+    .speed-status.safe {
+      background: rgba(79, 207, 119, 0.18);
+      color: #b8f3c9;
+      border-color: rgba(79, 207, 119, 0.35);
+    }
+
+    .speed-status.warn {
+      background: rgba(244, 207, 87, 0.18);
+      color: #ffeaa0;
+      border-color: rgba(244, 207, 87, 0.35);
+    }
+
+    .speed-status.over {
+      background: rgba(255, 110, 110, 0.18);
+      color: #ffc1c1;
+      border-color: rgba(255, 110, 110, 0.35);
+    }
+
+    .speed-status.idle {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--ink);
+      border-color: var(--line);
+    }
+
+    .table-wrap {
+      margin-top: 10px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: auto;
+      max-height: 360px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 760px;
+      font-size: 0.86rem;
+    }
+
+    th, td {
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      padding: 8px;
+      vertical-align: top;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: rgba(44, 60, 45, 0.96);
+      color: var(--sand);
+    }
+
     @media (max-width: 980px) {
       .grid { grid-template-columns: 1fr; }
       .two, .three { grid-template-columns: 1fr; }
@@ -341,6 +430,8 @@
 
     <div class="tabs">
       <button class="tab-btn active" data-tab="location">Location + Route</button>
+      <button class="tab-btn" data-tab="speedmonitor">Speed Monitor</button>
+      <button class="tab-btn" data-tab="speedlogs">Speed Logs</button>
       <button class="tab-btn" data-tab="advisory">Route Advisory</button>
       <button class="tab-btn" data-tab="incident">Incident Report</button>
       <button class="tab-btn" data-tab="remedy">Remedies</button>
@@ -361,6 +452,7 @@
       </div>
       <div class="stack">
         <button id="detectBtn" class="btn btn-blue" type="button">Detect My Location</button>
+        <button id="openSpeedTabBtn" class="btn btn-olive" type="button" disabled>Go to Speed Monitor</button>
       </div>
       <div class="two" style="margin-top: 10px;">
         <div>
@@ -390,15 +482,79 @@
       <div class="note">Route options are loaded from database records.</div>
     </section>
 
+    <section id="speedmonitor" class="tab-panel panel">
+      <h2>2) Vehicle Speed Detection (Start / Stop)</h2>
+      <div class="note">
+        First detect your location in the <strong>Location + Route</strong> tab, then use Start to begin speed tracking and Stop to end the session.
+      </div>
+      <div class="speed-card">
+        <div class="stack" style="margin-top: 0;">
+          <button id="speedStartBtn" class="btn btn-blue" type="button" disabled>Start Speed Detection</button>
+          <button id="speedStopBtn" class="btn btn-red" type="button" disabled>Stop Speed Detection</button>
+          <button id="openSpeedLogsTabBtn" class="btn btn-olive" type="button">Open Speed Logs</button>
+        </div>
+        <div class="stack">
+          <span id="speedBandBadge" class="speed-status idle">Waiting for start</span>
+        </div>
+        <div class="speed-kpi">
+          <div class="item">
+            <div>Live Speed</div>
+            <div id="liveSpeedValue" class="speed-value">0.00 km/h</div>
+          </div>
+          <div class="item">
+            <div>Session Started At</div>
+            <div id="speedSessionStart" class="speed-value" style="font-size: 1rem;">-</div>
+          </div>
+          <div class="item">
+            <div>Samples Captured</div>
+            <div id="speedSampleCount" class="speed-value" style="font-size: 1rem;">0</div>
+          </div>
+          <div class="item">
+            <div>Times Above 60 km/h</div>
+            <div id="speedHighCount" class="speed-value" style="font-size: 1rem;">0</div>
+          </div>
+        </div>
+        <div id="speedTrackMsg" class="note"></div>
+      </div>
+    </section>
+
+    <section id="speedlogs" class="tab-panel panel">
+      <h2>3) Speed Session Logs</h2>
+      <div class="note">
+        A row is added only for a logged-in user session after you press <strong>Start</strong> and then <strong>Stop</strong>.
+      </div>
+      <div class="stack">
+        <button id="refreshSpeedLogsBtn" class="btn btn-blue" type="button">Refresh Logs</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>User ID</th>
+              <th>Date</th>
+              <th>Start Time</th>
+              <th>Stop Time</th>
+              <th>Average Speed (km/h)</th>
+              <th>Above 60 Count</th>
+            </tr>
+          </thead>
+          <tbody id="speedLogTableBody">
+            <tr><td colspan="6">No speed logs yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="speedLogMsg" class="note"></div>
+    </section>
+
     <section id="advisory" class="tab-panel panel">
-      <h2>2) Route Advisory (Self-learning)</h2>
+      <h2>4) Route Advisory (Self-learning)</h2>
       <div id="advisoryText" class="item">Select a route to generate advisory.</div>
       <div class="list" id="advisoryFaults"></div>
       <div class="note">Model behavior: incident frequency updates advisories automatically as new reports are submitted.</div>
     </section>
 
     <section id="incident" class="tab-panel panel">
-      <h2>3) Incident Report</h2>
+      <h2>5) Incident Report</h2>
       <form id="incidentForm">
         <div class="two">
           <div>
@@ -658,7 +814,8 @@
           spares: ["Heavy Fuse Set", "Battery Terminal Kit", "Alternator Belt"]
         }
       },
-      incidents: []
+      incidents: [],
+      speedLogs: []
     };
 
     function loadDB() {
@@ -680,7 +837,8 @@
             phone: s.phone || s.contact || "",
             contact: s.contact || s.phone || ""
           })),
-          incidents: parsed.incidents || []
+          incidents: parsed.incidents || [],
+          speedLogs: Array.isArray(parsed.speedLogs) ? parsed.speedLogs : []
         };
       } catch {
         localStorage.setItem(DB_KEY, JSON.stringify(defaultDB));
@@ -709,7 +867,8 @@
           phone: s.phone || s.contact || "",
           contact: s.contact || s.phone || ""
         })),
-        incidents: serverDb.incidents || []
+        incidents: serverDb.incidents || [],
+        speedLogs: Array.isArray(serverDb.speedLogs) ? serverDb.speedLogs : []
       };
       localStorage.setItem(DB_KEY, JSON.stringify(db));
     }
@@ -1715,7 +1874,18 @@
       selectedFaultRows: [],
       customCategories: [],
       customSubCategoriesByCategory: {},
-      customFeaturesByFault: {}
+      customFeaturesByFault: {},
+      locationDetected: false,
+      speedTracking: {
+        isRunning: false,
+        watchId: null,
+        startTime: null,
+        startDate: "",
+        samples: [],
+        above60Count: 0,
+        wasAbove60: false,
+        lastPoint: null
+      }
     };
 
     const loggedUser = sessionStorage.getItem("cmrg_user");
@@ -1745,15 +1915,233 @@
     updateClock();
     setInterval(updateClock, 1000);
 
+    function openTab(tabId) {
+      const targetBtn = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+      const targetPanel = document.getElementById(tabId);
+      if (!targetBtn || !targetPanel) return;
+      document.querySelectorAll(".tab-btn").forEach((x) => x.classList.remove("active"));
+      document.querySelectorAll(".tab-panel").forEach((x) => x.classList.remove("active"));
+      targetBtn.classList.add("active");
+      targetPanel.classList.add("active");
+      if (tabId === "maptab") setTimeout(() => map.invalidateSize(), 150);
+    }
+
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab-btn").forEach((x) => x.classList.remove("active"));
-        document.querySelectorAll(".tab-panel").forEach((x) => x.classList.remove("active"));
-        btn.classList.add("active");
-        document.getElementById(btn.dataset.tab).classList.add("active");
-        if (btn.dataset.tab === "maptab") setTimeout(() => map.invalidateSize(), 150);
+        openTab(btn.dataset.tab);
       });
     });
+
+    function formatDateTime(value) {
+      if (!value) return "-";
+      const d = new Date(value);
+      if (Number.isNaN(d.getTime())) return "-";
+      return d.toLocaleString();
+    }
+
+    function formatDateOnly(value) {
+      if (!value) return "-";
+      const d = new Date(value);
+      if (Number.isNaN(d.getTime())) return "-";
+      return d.toLocaleDateString();
+    }
+
+    function formatTimeOnly(value) {
+      if (!value) return "-";
+      const d = new Date(value);
+      if (Number.isNaN(d.getTime())) return "-";
+      return d.toLocaleTimeString();
+    }
+
+    function getSpeedBand(speedKmh) {
+      if (!Number.isFinite(speedKmh) || speedKmh < 0) {
+        return { label: "Waiting for speed data", className: "idle" };
+      }
+      if (speedKmh < 40) {
+        return { label: "Below 40 km/h (Green)", className: "safe" };
+      }
+      if (speedKmh <= 60) {
+        return { label: "40-60 km/h (Yellow)", className: "warn" };
+      }
+      return { label: "Above 60 km/h (Red)", className: "over" };
+    }
+
+    function updateSpeedBadge(speedKmh) {
+      const badge = document.getElementById("speedBandBadge");
+      const band = getSpeedBand(speedKmh);
+      badge.className = `speed-status ${band.className}`;
+      badge.textContent = band.label;
+    }
+
+    function setSpeedButtons() {
+      const canStart = state.locationDetected && !state.speedTracking.isRunning;
+      document.getElementById("speedStartBtn").disabled = !canStart;
+      document.getElementById("speedStopBtn").disabled = !state.speedTracking.isRunning;
+      document.getElementById("openSpeedTabBtn").disabled = !state.locationDetected;
+    }
+
+    function renderSpeedLogs() {
+      const body = document.getElementById("speedLogTableBody");
+      const logs = Array.isArray(db.speedLogs) ? db.speedLogs : [];
+      const userLogs = logs.filter((log) => String(log.userId || "") === String(loggedUser))
+        .sort((a, b) => new Date(b.startAt || 0) - new Date(a.startAt || 0));
+      if (!userLogs.length) {
+        body.innerHTML = `<tr><td colspan="6">No speed logs yet for ${loggedUser}.</td></tr>`;
+        return;
+      }
+      body.innerHTML = userLogs.map((log) => `
+        <tr>
+          <td>${log.userId || "-"}</td>
+          <td>${formatDateOnly(log.startAt)}</td>
+          <td>${formatTimeOnly(log.startAt)}</td>
+          <td>${formatTimeOnly(log.stopAt)}</td>
+          <td>${Number(log.averageSpeedKmh || 0).toFixed(2)}</td>
+          <td>${Number(log.above60Count || 0)}</td>
+        </tr>
+      `).join("");
+    }
+
+    function resetSpeedSessionUi() {
+      document.getElementById("liveSpeedValue").textContent = "0.00 km/h";
+      document.getElementById("speedSampleCount").textContent = "0";
+      document.getElementById("speedHighCount").textContent = "0";
+      document.getElementById("speedSessionStart").textContent = "-";
+      updateSpeedBadge(NaN);
+    }
+
+    function handleSpeedPositionUpdate(pos) {
+      const tracker = state.speedTracking;
+      if (!tracker.isRunning) return;
+      const lat = Number(pos.coords.latitude);
+      const lon = Number(pos.coords.longitude);
+      const timestamp = Number(pos.timestamp || Date.now());
+      let speedKmh = Number.isFinite(pos.coords.speed) && pos.coords.speed >= 0 ? pos.coords.speed * 3.6 : NaN;
+
+      if (!Number.isFinite(speedKmh) && tracker.lastPoint) {
+        const dtMs = timestamp - tracker.lastPoint.timestamp;
+        if (dtMs > 0) {
+          const distKm = haversineKm(tracker.lastPoint.lat, tracker.lastPoint.lon, lat, lon);
+          speedKmh = (distKm * 3600000) / dtMs;
+        }
+      }
+
+      tracker.lastPoint = { lat, lon, timestamp };
+      setCurrentCoords(lat, lon);
+
+      if (Number.isFinite(speedKmh) && speedKmh >= 0) {
+        tracker.samples.push(speedKmh);
+        const nowAbove60 = speedKmh > 60;
+        if (nowAbove60 && !tracker.wasAbove60) tracker.above60Count += 1;
+        tracker.wasAbove60 = nowAbove60;
+        document.getElementById("liveSpeedValue").textContent = `${speedKmh.toFixed(2)} km/h`;
+        document.getElementById("speedSampleCount").textContent = String(tracker.samples.length);
+        document.getElementById("speedHighCount").textContent = String(tracker.above60Count);
+        updateSpeedBadge(speedKmh);
+      }
+    }
+
+    function startSpeedTracking() {
+      const msg = document.getElementById("speedTrackMsg");
+      if (!state.locationDetected) {
+        msg.textContent = "Detect your location first in the Location + Route tab.";
+        setSpeedButtons();
+        return;
+      }
+      if (!navigator.geolocation) {
+        msg.textContent = "Geolocation not supported by this browser.";
+        return;
+      }
+      if (state.speedTracking.isRunning) {
+        msg.textContent = "Speed detection is already running.";
+        return;
+      }
+
+      const now = new Date();
+      state.speedTracking = {
+        isRunning: true,
+        watchId: null,
+        startTime: now.toISOString(),
+        startDate: now.toISOString().slice(0, 10),
+        samples: [],
+        above60Count: 0,
+        wasAbove60: false,
+        lastPoint: state.currentLat !== null && state.currentLon !== null
+          ? { lat: Number(state.currentLat), lon: Number(state.currentLon), timestamp: Date.now() }
+          : null
+      };
+      document.getElementById("speedSessionStart").textContent = formatDateTime(state.speedTracking.startTime);
+      document.getElementById("speedSampleCount").textContent = "0";
+      document.getElementById("speedHighCount").textContent = "0";
+      document.getElementById("speedLogMsg").textContent = "";
+      msg.textContent = "Speed detection started. Move the vehicle to collect speed samples.";
+      updateSpeedBadge(NaN);
+      setSpeedButtons();
+
+      state.speedTracking.watchId = navigator.geolocation.watchPosition(
+        handleSpeedPositionUpdate,
+        () => {
+          msg.textContent = "Unable to read speed/location updates while tracking.";
+        },
+        geoOptions
+      );
+    }
+
+    function stopSpeedTracking() {
+      const tracker = state.speedTracking;
+      const msg = document.getElementById("speedTrackMsg");
+      if (!tracker.isRunning) {
+        msg.textContent = "Speed detection is not running.";
+        setSpeedButtons();
+        return;
+      }
+      if (tracker.watchId !== null) {
+        navigator.geolocation.clearWatch(tracker.watchId);
+      }
+      const stopAt = new Date().toISOString();
+      const avg = tracker.samples.length
+        ? tracker.samples.reduce((sum, val) => sum + val, 0) / tracker.samples.length
+        : 0;
+      const newLog = {
+        userId: loggedUser,
+        date: tracker.startDate,
+        startAt: tracker.startTime,
+        stopAt,
+        averageSpeedKmh: Number(avg.toFixed(2)),
+        above60Count: tracker.above60Count,
+        sampleCount: tracker.samples.length
+      };
+      if (!Array.isArray(db.speedLogs)) db.speedLogs = [];
+      db.speedLogs.push(newLog);
+      saveDB();
+      renderSpeedLogs();
+
+      state.speedTracking = {
+        isRunning: false,
+        watchId: null,
+        startTime: null,
+        startDate: "",
+        samples: [],
+        above60Count: 0,
+        wasAbove60: false,
+        lastPoint: null
+      };
+      setSpeedButtons();
+      msg.textContent = `Speed detection stopped. Session saved. Average speed: ${newLog.averageSpeedKmh.toFixed(2)} km/h. Above 60 count: ${newLog.above60Count}.`;
+      document.getElementById("speedLogMsg").textContent = "Log table updated for the current user.";
+      updateSpeedBadge(NaN);
+    }
+
+    document.getElementById("openSpeedTabBtn").addEventListener("click", () => openTab("speedmonitor"));
+    document.getElementById("openSpeedLogsTabBtn").addEventListener("click", () => openTab("speedlogs"));
+    document.getElementById("speedStartBtn").addEventListener("click", startSpeedTracking);
+    document.getElementById("speedStopBtn").addEventListener("click", stopSpeedTracking);
+    document.getElementById("refreshSpeedLogsBtn").addEventListener("click", () => {
+      renderSpeedLogs();
+      document.getElementById("speedLogMsg").textContent = `Showing speed logs for user ${loggedUser}.`;
+    });
+    resetSpeedSessionUi();
+    setSpeedButtons();
+    renderSpeedLogs();
 
     const fromSelect = document.getElementById("routeFrom");
     const toSelect = document.getElementById("routeTo");
@@ -2266,10 +2654,12 @@
     function setCurrentCoords(lat, lon) {
       state.currentLat = Number(lat);
       state.currentLon = Number(lon);
+      state.locationDetected = true;
       document.getElementById("autoLat").value = state.currentLat.toFixed(6);
       document.getElementById("autoLon").value = state.currentLon.toFixed(6);
       document.getElementById("manualLat").value = state.currentLat.toFixed(6);
       document.getElementById("manualLon").value = state.currentLon.toFixed(6);
+      setSpeedButtons();
       setIncidentCoords(state.currentLat, state.currentLon);
 
       if (!userMarker) {
@@ -2886,6 +3276,7 @@
       loadRemedyFaultOptions();
       loadExistingIncidents();
       renderServicesAndProximity();
+      renderSpeedLogs();
     }
 
     bootstrapFromServer();
