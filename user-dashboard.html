@@ -1051,6 +1051,22 @@
       localStorage.setItem(DB_KEY, JSON.stringify(db));
     }
 
+    async function saveSpeedLogToServer(speedLog) {
+      const res = await fetch("/api/speed-logs", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${authToken}`
+        },
+        body: JSON.stringify(speedLog)
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Speed log sync failed");
+      }
+      return res.json().catch(() => ({}));
+    }
+
     let db = loadDB();
     const vehicleFaultStructure = {
       "Engine System": [
@@ -2280,7 +2296,7 @@
       );
     }
 
-    function stopSpeedTracking() {
+    async function stopSpeedTracking() {
       const tracker = state.speedTracking;
       const msg = document.getElementById("speedTrackMsg");
       if (!tracker.isRunning) {
@@ -2307,6 +2323,13 @@
       if (!Array.isArray(db.speedLogs)) db.speedLogs = [];
       db.speedLogs.push(newLog);
       saveDB();
+      let syncNote = "Saved locally only.";
+      try {
+        await saveSpeedLogToServer(newLog);
+        syncNote = "Synced to server.";
+      } catch {
+        syncNote = "Server sync failed; saved locally.";
+      }
       renderSpeedLogs();
 
       state.speedTracking = {
@@ -2320,8 +2343,8 @@
         lastPoint: null
       };
       setSpeedButtons();
-      msg.textContent = `Speed detection stopped. Session saved. Average speed: ${newLog.averageSpeedKmh.toFixed(2)} km/h. Above 60 count: ${newLog.above60Count}.`;
-      document.getElementById("speedLogMsg").textContent = "Log table updated for the current user.";
+      msg.textContent = `Speed detection stopped. Session saved. Average speed: ${newLog.averageSpeedKmh.toFixed(2)} km/h. Above 60 count: ${newLog.above60Count}. ${syncNote}`;
+      document.getElementById("speedLogMsg").textContent = `Log table updated for the current user. ${syncNote}`;
       updateSpeedBadge(NaN);
     }
 

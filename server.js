@@ -217,6 +217,19 @@ async function createTables() {
       t.string("evidence", 40);
     });
   }
+  if (!(await db.schema.hasTable("speed_logs"))) {
+    await db.schema.createTable("speed_logs", (t) => {
+      t.increments("id").primary();
+      t.string("user_name", 60).notNullable();
+      t.string("date", 20);
+      t.string("start_at", 40).notNullable();
+      t.string("stop_at", 40).notNullable();
+      t.decimal("average_speed_kmh", 10, 2).notNullable().defaultTo(0);
+      t.integer("above_60_count").notNullable().defaultTo(0);
+      t.integer("sample_count").notNullable().defaultTo(0);
+      t.timestamp("created_at").defaultTo(db.fn.now()).notNullable();
+    });
+  }
 }
 
 async function seedReferenceData() {
@@ -376,6 +389,30 @@ function validateIncidentPayload(input, authUser) {
   };
 }
 
+function validateSpeedLogPayload(input, authUser) {
+  if (!input || typeof input !== "object") return { ok: false, error: "Invalid speed log payload." };
+  const userId = cleanText(authUser, 60);
+  const startAt = cleanText(input.startAt, 40);
+  const stopAt = cleanText(input.stopAt, 40);
+  if (!userId || !startAt || !stopAt) return { ok: false, error: "startAt and stopAt are required." };
+  const averageSpeedKmh = Math.max(0, Number(input.averageSpeedKmh || 0));
+  const above60Count = Math.max(0, Math.floor(Number(input.above60Count || 0)));
+  const sampleCount = Math.max(0, Math.floor(Number(input.sampleCount || 0)));
+  const date = cleanText(input.date, 20) || cleanText(startAt, 20);
+  return {
+    ok: true,
+    speedLog: {
+      userId,
+      date,
+      startAt,
+      stopAt,
+      averageSpeedKmh: Number.isFinite(averageSpeedKmh) ? Number(averageSpeedKmh.toFixed(2)) : 0,
+      above60Count: Number.isFinite(above60Count) ? above60Count : 0,
+      sampleCount: Number.isFinite(sampleCount) ? sampleCount : 0
+    }
+  };
+}
+
 async function getDbPayload() {
   const routes = (await db("routes").select("from_location", "to_location").orderBy("id", "asc"))
     .map((r) => ({ from: r.from_location, to: r.to_location }));
@@ -433,7 +470,19 @@ async function getDbPayload() {
     };
   });
 
-  return { routes, services, faultCatalog, incidents };
+  const speedLogRows = await db("speed_logs").select("*").orderBy("id", "desc");
+  const speedLogs = speedLogRows.map((r) => ({
+    id: Number(r.id),
+    userId: r.user_name,
+    date: r.date || "",
+    startAt: r.start_at,
+    stopAt: r.stop_at,
+    averageSpeedKmh: r.average_speed_kmh === null ? 0 : Number(r.average_speed_kmh),
+    above60Count: Number(r.above_60_count || 0),
+    sampleCount: Number(r.sample_count || 0)
+  }));
+
+  return { routes, services, faultCatalog, incidents, speedLogs };
 }
 
 async function insertIncident(incident) {
@@ -469,8 +518,10 @@ async function replaceDbFromPayload(payload) {
   const services = toArray(payload.services, []);
   const faultCatalog = payload.faultCatalog && typeof payload.faultCatalog === "object" ? payload.faultCatalog : {};
   const incidents = toArray(payload.incidents, []);
+  const speedLogs = toArray(payload.speedLogs, []);
 
   await db.transaction(async (trx) => {
+    await trx("speed_logs").del();
     await trx("incident_photos").del();
     await trx("incident_faults").del();
     await trx("incidents").del();
@@ -540,6 +591,22 @@ async function replaceDbFromPayload(payload) {
       for (const p of photos) {
         await trx("incident_photos").insert({ incident_id: id, data_url: p.photoUrl, shot_type: p.shotType || null, view_angle: p.viewAngle || null, evidence: p.evidence || null });
       }
+    }
+
+    for (const item of speedLogs) {
+      const userName = cleanText(item?.userId || item?.user, 60);
+      const startAt = cleanText(item?.startAt, 40);
+      const stopAt = cleanText(item?.stopAt, 40);
+      if (!userName || !startAt || !stopAt) continue;
+      await trx("speed_logs").insert({
+        user_name: userName,
+        date: cleanText(item?.date, 20) || cleanText(startAt, 20) || null,
+        start_at: startAt,
+        stop_at: stopAt,
+        average_speed_kmh: Math.max(0, Number(item?.averageSpeedKmh || item?.averageSpeed || 0)) || 0,
+        above_60_count: Math.max(0, Math.floor(Number(item?.above60Count || item?.over60Count || 0))) || 0,
+        sample_count: Math.max(0, Math.floor(Number(item?.sampleCount || 0))) || 0
+      });
     }
   });
 }
@@ -684,6 +751,39 @@ app.post("/api/incidents", requireAuth, async (req, res) => {
     res.json({ ok: true, id: incident.id, photoCount: uploadedPhotos.length, photoUploadErrors });
   } catch (err) {
     res.status(500).json({ error: err?.message || "Incident save failed" });
+  }
+});
+
+app.post("/api/speed-logs", requireAuth, async (req, res) => {
+  const check = validateSpeedLogPayload(req.body, req.user.username);
+  if (!check.ok) return res.status(400).json({ error: check.error });
+  try {
+    const s = check.speedLog;
+    const inserted = await db("speed_logs").insert({
+      user_name: s.userId,
+      date: s.date || null,
+      start_at: s.startAt,
+      stop_at: s.stopAt,
+      average_speed_kmh: s.averageSpeedKmh,
+      above_60_count: s.above60Count,
+      sample_count: s.sampleCount
+    }).returning?.("id");
+    res.json({ ok: true, id: Array.isArray(inserted) ? inserted[0]?.id ?? inserted[0] : null });
+  } catch {
+    try {
+      await db("speed_logs").insert({
+        user_name: check.speedLog.userId,
+        date: check.speedLog.date || null,
+        start_at: check.speedLog.startAt,
+        stop_at: check.speedLog.stopAt,
+        average_speed_kmh: check.speedLog.averageSpeedKmh,
+        above_60_count: check.speedLog.above60Count,
+        sample_count: check.speedLog.sampleCount
+      });
+      res.json({ ok: true });
+    } catch {
+      res.status(500).json({ error: "Could not save speed log" });
+    }
   }
 });
 
