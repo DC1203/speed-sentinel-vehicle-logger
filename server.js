@@ -1,5 +1,8 @@
 require("dotenv").config();
 const crypto = require("crypto");
+const fs = require("fs");
+const http = require("http");
+const https = require("https");
 const express = require("express");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
@@ -10,6 +13,7 @@ const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const JWT_SECRET = process.env.JWT_SECRET || "cmrg-dev-secret";
 const DB_JSON_LIMIT = process.env.DB_JSON_LIMIT || "25mb";
+const COORD_ENCRYPTION_ALGO = "aes-256-gcm";
 
 const DB_CLIENT = String(process.env.DB_CLIENT || "postgres").toLowerCase().trim();
 const DB_URL = String(process.env.DB_URL || "").trim();
@@ -19,6 +23,17 @@ const DB_NAME = String(process.env.DB_NAME || "").trim();
 const DB_USER = String(process.env.DB_USER || "").trim();
 const DB_PASSWORD = String(process.env.DB_PASSWORD || "").trim();
 const DB_SSL = String(process.env.DB_SSL || "false").toLowerCase() === "true";
+const APP_BASE_URL = String(process.env.APP_BASE_URL || "").trim();
+const FORCE_HTTPS = String(process.env.FORCE_HTTPS || "false").toLowerCase() === "true";
+const HTTPS_PORT = Number(process.env.HTTPS_PORT || PORT);
+const HTTP_PORT = Number(process.env.HTTP_PORT || 8080);
+const TLS_KEY_PATH = String(process.env.TLS_KEY_PATH || "").trim();
+const TLS_CERT_PATH = String(process.env.TLS_CERT_PATH || "").trim();
+const TLS_CA_PATH = String(process.env.TLS_CA_PATH || "").trim();
+const TLS_PFX_PATH = String(process.env.TLS_PFX_PATH || "").trim();
+const TLS_PFX_PASSPHRASE = String(process.env.TLS_PFX_PASSPHRASE || "");
+const TRUST_PROXY = String(process.env.TRUST_PROXY || "false").toLowerCase() === "true";
+const SKIP_DB_INIT = String(process.env.SKIP_DB_INIT || "false").toLowerCase() === "true";
 
 const cleanEnv = (v) => String(v || "").trim().replace(/^["']|["']$/g, "");
 const CLOUDINARY_CLOUD_NAME = cleanEnv(process.env.CLOUDINARY_CLOUD_NAME);
@@ -28,6 +43,34 @@ const CLOUDINARY_FOLDER = cleanEnv(process.env.CLOUDINARY_FOLDER || "cmrg");
 
 const BOOTSTRAP_ADMIN_USERNAME = String(process.env.BOOTSTRAP_ADMIN_USERNAME || "").trim();
 const BOOTSTRAP_ADMIN_PASSWORD = String(process.env.BOOTSTRAP_ADMIN_PASSWORD || "").trim();
+const LOGIN_KEY_PAIR = crypto.generateKeyPairSync("rsa", {
+  modulusLength: 2048,
+  publicKeyEncoding: { type: "spki", format: "pem" },
+  privateKeyEncoding: { type: "pkcs8", format: "pem" }
+});
+
+function canRunNativeHttps() {
+  return Boolean((TLS_KEY_PATH && TLS_CERT_PATH) || TLS_PFX_PATH);
+}
+
+function loadTlsOptions() {
+  if (!canRunNativeHttps()) return null;
+  const options = TLS_PFX_PATH
+    ? { pfx: fs.readFileSync(TLS_PFX_PATH), passphrase: TLS_PFX_PASSPHRASE || undefined }
+    : {
+      key: fs.readFileSync(TLS_KEY_PATH),
+      cert: fs.readFileSync(TLS_CERT_PATH)
+    };
+  if (TLS_CA_PATH) options.ca = fs.readFileSync(TLS_CA_PATH);
+  return options;
+}
+
+function targetHttpsOrigin(req) {
+  if (APP_BASE_URL) return APP_BASE_URL.replace(/\/+$/, "");
+  const host = req.headers.host || `localhost:${HTTPS_PORT}`;
+  const normalizedHost = canRunNativeHttps() ? host.replace(/:\d+$/, `:${HTTPS_PORT}`) : host;
+  return `https://${normalizedHost}`;
+}
 
 function knexClient() {
   if (["postgres", "postgresql"].includes(DB_CLIENT)) return "pg";
@@ -55,7 +98,36 @@ function knexConnection() {
 
 const db = knexLib({ client: knexClient(), connection: knexConnection(), pool: { min: 0, max: 10 } });
 
+if (TRUST_PROXY) {
+  app.set("trust proxy", 1);
+}
+
+app.disable("x-powered-by");
 app.use(express.json({ limit: DB_JSON_LIMIT }));
+
+app.use((req, res, next) => {
+  const isSecure = req.secure || req.headers["x-forwarded-proto"] === "https";
+  if (FORCE_HTTPS && !isSecure && (canRunNativeHttps() || TRUST_PROXY)) {
+    return res.redirect(308, `${targetHttpsOrigin(req)}${req.originalUrl}`);
+  }
+  next();
+});
+
+app.use((req, res, next) => {
+  const isSecure = req.secure || req.headers["x-forwarded-proto"] === "https";
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)");
+  res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+  res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+  res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self' https://unpkg.com https://cdnjs.cloudflare.com; style-src 'self' https://unpkg.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.cloudinary.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests");
+  if (FORCE_HTTPS && isSecure) {
+    res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
+  next();
+});
+
 app.use(express.static(__dirname));
 
 app.use("/api", rateLimit({
@@ -79,6 +151,7 @@ const cleanText = (v, n = 200) => String(v ?? "").trim().slice(0, n);
 const asNum = (v) => (v === null || v === undefined || v === "" ? null : (Number.isFinite(Number(v)) ? Number(v) : null));
 const cleanRole = (v) => (["admin", "editor", "user"].includes(cleanText(v, 20).toLowerCase()) ? cleanText(v, 20).toLowerCase() : "");
 const cleanUsername = (v) => (/^[A-Za-z0-9_.-]{3,60}$/.test(cleanText(v, 60)) ? cleanText(v, 60) : "");
+const SQLI_PATTERN = /(?:--|\/\*|\*\/|;|\b(?:union|select|insert|update|delete|drop|alter|truncate|exec(?:ute)?|sleep|benchmark)\b|\b(?:or|and)\b\s+['"(0-9])/i;
 
 function parseJson(v, fallback) {
   if (!v) return fallback;
@@ -87,6 +160,90 @@ function parseJson(v, fallback) {
 
 function uniqueStrings(arr, max = 30, maxLen = 200) {
   return [...new Set(toArray(arr, []).map((x) => cleanText(x, maxLen)).filter(Boolean).slice(0, max))];
+}
+
+function randomB64(size = 32) {
+  return crypto.randomBytes(size).toString("base64");
+}
+
+function b64ToBuf(value) {
+  return Buffer.from(String(value || ""), "base64");
+}
+
+function encryptTextForSession(plainText, base64Key) {
+  const key = b64ToBuf(base64Key);
+  if (key.length !== 32) throw new Error("Invalid session encryption key.");
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv(COORD_ENCRYPTION_ALGO, key, iv);
+  const data = Buffer.concat([cipher.update(String(plainText), "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return {
+    alg: COORD_ENCRYPTION_ALGO,
+    iv: iv.toString("base64"),
+    tag: tag.toString("base64"),
+    data: data.toString("base64")
+  };
+}
+
+function decryptTextForSession(payload, base64Key) {
+  if (!payload || typeof payload !== "object") throw new Error("Encrypted payload is required.");
+  if (payload.alg !== COORD_ENCRYPTION_ALGO) throw new Error("Unsupported encryption payload.");
+  const key = b64ToBuf(base64Key);
+  if (key.length !== 32) throw new Error("Invalid session encryption key.");
+  const decipher = crypto.createDecipheriv(COORD_ENCRYPTION_ALGO, key, b64ToBuf(payload.iv));
+  decipher.setAuthTag(b64ToBuf(payload.tag));
+  const plain = Buffer.concat([decipher.update(b64ToBuf(payload.data)), decipher.final()]);
+  return plain.toString("utf8");
+}
+
+function decryptClientSecret(payload) {
+  if (!payload || typeof payload !== "object" || payload.alg !== "rsa-oaep-sha256" || !payload.data) {
+    throw new Error("Encrypted credential payload is required.");
+  }
+  const decrypted = crypto.privateDecrypt(
+    {
+      key: LOGIN_KEY_PAIR.privateKey,
+      padding: crypto.constants.RSA_PKCS1_OAEP_PADDING,
+      oaepHash: "sha256"
+    },
+    b64ToBuf(payload.data)
+  );
+  return decrypted.toString("utf8");
+}
+
+function looksLikeEncrypted(payload) {
+  return Boolean(payload && typeof payload === "object" && payload.alg === COORD_ENCRYPTION_ALGO && payload.iv && payload.tag && payload.data);
+}
+
+function rejectSqlInjection(req, res, next) {
+  const visited = new WeakSet();
+  const scan = (value, path = "body") => {
+    if (value === null || value === undefined) return null;
+    if (typeof value === "string") {
+      if (value.startsWith("data:image/")) return null;
+      return SQLI_PATTERN.test(value) ? path : null;
+    }
+    if (Array.isArray(value)) {
+      for (let i = 0; i < value.length; i += 1) {
+        const hit = scan(value[i], `${path}[${i}]`);
+        if (hit) return hit;
+      }
+      return null;
+    }
+    if (typeof value === "object") {
+      if (visited.has(value)) return null;
+      visited.add(value);
+      for (const [key, nested] of Object.entries(value)) {
+        const hit = scan(nested, `${path}.${key}`);
+        if (hit) return hit;
+      }
+    }
+    return null;
+  };
+
+  const hit = scan(req.body) || scan(req.params, "params") || scan(req.query, "query");
+  if (hit) return res.status(400).json({ error: `Rejected suspicious input at ${hit}.` });
+  next();
 }
 
 function countRow(row) {
@@ -109,10 +266,19 @@ function requireAuth(req, res, next) {
   if (!token) return res.status(401).json({ error: "Missing token" });
   try {
     req.user = jwt.verify(token, JWT_SECRET);
+    if (!req.user?.csrfToken || !req.user?.dataKey) return res.status(401).json({ error: "Invalid session token" });
     next();
   } catch {
     res.status(401).json({ error: "Invalid token" });
   }
+}
+
+function requireCsrf(req, res, next) {
+  const csrfHeader = cleanText(req.headers["x-csrf-token"], 200);
+  if (!csrfHeader || csrfHeader !== req.user?.csrfToken) {
+    return res.status(403).json({ error: "CSRF validation failed" });
+  }
+  next();
 }
 
 function requireAdmin(req, res, next) {
@@ -326,6 +492,53 @@ function validateDbPayload(payload) {
     return { ok: false, error: "faultCatalog must be an object." };
   }
   return { ok: true };
+}
+
+function decryptCoordinateField(value, dataKey, fieldName) {
+  if (value === null || value === undefined || value === "") return null;
+  if (looksLikeEncrypted(value)) {
+    const decrypted = decryptTextForSession(value, dataKey);
+    const num = asNum(decrypted);
+    if (num === null) throw new Error(`Invalid encrypted ${fieldName}.`);
+    return num;
+  }
+  const num = asNum(value);
+  if (num === null) throw new Error(`${fieldName} must be encrypted.`);
+  return num;
+}
+
+function decryptDbPayloadCoordinates(payload, dataKey) {
+  if (!payload || typeof payload !== "object") return payload;
+  const next = {
+    ...payload,
+    services: toArray(payload.services, []).map((service) => ({
+      ...service,
+      lat: decryptCoordinateField(service?.lat, dataKey, "service latitude"),
+      lon: decryptCoordinateField(service?.lon, dataKey, "service longitude")
+    })),
+    incidents: toArray(payload.incidents, []).map((incident) => ({
+      ...incident,
+      lat: incident?.lat === null || incident?.lat === undefined || incident?.lat === "" ? null : decryptCoordinateField(incident.lat, dataKey, "incident latitude"),
+      lon: incident?.lon === null || incident?.lon === undefined || incident?.lon === "" ? null : decryptCoordinateField(incident.lon, dataKey, "incident longitude")
+    }))
+  };
+  return next;
+}
+
+function encryptDbPayloadCoordinates(payload, dataKey) {
+  return {
+    ...payload,
+    services: toArray(payload.services, []).map((service) => ({
+      ...service,
+      lat: encryptTextForSession(String(service.lat), dataKey),
+      lon: encryptTextForSession(String(service.lon), dataKey)
+    })),
+    incidents: toArray(payload.incidents, []).map((incident) => ({
+      ...incident,
+      lat: incident.lat === null || incident.lat === undefined ? null : encryptTextForSession(String(incident.lat), dataKey),
+      lon: incident.lon === null || incident.lon === undefined ? null : encryptTextForSession(String(incident.lon), dataKey)
+    }))
+  };
 }
 
 function validateIncidentPayload(input, authUser) {
@@ -613,9 +826,9 @@ async function replaceDbFromPayload(payload) {
 
 app.post("/api/auth/login", loginLimiter, async (req, res) => {
   try {
-    const username = cleanUsername(req.body?.username);
-    const password = cleanText(req.body?.password, 200);
-    const requestedRole = cleanRole(req.body?.role);
+    const username = cleanUsername(decryptClientSecret(req.body?.username));
+    const password = cleanText(decryptClientSecret(req.body?.password), 200);
+    const requestedRole = cleanRole(decryptClientSecret(req.body?.role));
     if (!username || !password) return res.status(400).json({ error: "Username and password are required" });
 
     const row = await db("users").select("username", "password_hash", "role").where({ username }).first();
@@ -628,21 +841,33 @@ app.post("/api/auth/login", loginLimiter, async (req, res) => {
       return res.status(403).json({ error: "Role mismatch" });
     }
 
-    const token = jwt.sign({ username: row.username, role }, JWT_SECRET, { expiresIn: "12h" });
-    res.json({ token, username: row.username, role });
+    const csrfToken = randomB64(24);
+    const dataKey = randomB64(32);
+    const token = jwt.sign({ username: row.username, role, csrfToken, dataKey }, JWT_SECRET, { expiresIn: "12h" });
+    res.json({ token, username: row.username, role, csrfToken, dataKey });
   } catch {
     res.status(500).json({ error: "Login failed" });
   }
 });
 
-app.get("/api/db", requireAuth, async (_req, res) => {
-  try { res.json(await getDbPayload()); } catch { res.status(500).json({ error: "Could not load database" }); }
+app.get("/api/security/public-key", (_req, res) => {
+  res.json({ algorithm: "rsa-oaep-sha256", publicKey: LOGIN_KEY_PAIR.publicKey });
 });
 
-app.post("/api/db", requireAuth, requireEditorOrAdmin, async (req, res) => {
-  const chk = validateDbPayload(req.body);
+app.get("/api/db", requireAuth, async (_req, res) => {
+  try { res.json(encryptDbPayloadCoordinates(await getDbPayload(), _req.user.dataKey)); } catch { res.status(500).json({ error: "Could not load database" }); }
+});
+
+app.post("/api/db", requireAuth, requireCsrf, rejectSqlInjection, requireEditorOrAdmin, async (req, res) => {
+  let decryptedPayload;
+  try {
+    decryptedPayload = decryptDbPayloadCoordinates(req.body, req.user.dataKey);
+  } catch (err) {
+    return res.status(400).json({ error: err?.message || "Invalid encrypted coordinates." });
+  }
+  const chk = validateDbPayload(decryptedPayload);
   if (!chk.ok) return res.status(400).json({ error: chk.error });
-  try { await replaceDbFromPayload(req.body || {}); res.json({ ok: true }); } catch { res.status(500).json({ error: "Could not save database" }); }
+  try { await replaceDbFromPayload(decryptedPayload || {}); res.json({ ok: true }); } catch { res.status(500).json({ error: "Could not save database" }); }
 });
 
 app.get("/api/users", requireAuth, requireAdmin, async (_req, res) => {
@@ -654,7 +879,7 @@ app.get("/api/users", requireAuth, requireAdmin, async (_req, res) => {
   }
 });
 
-app.post("/api/users", requireAuth, requireAdmin, async (req, res) => {
+app.post("/api/users", requireAuth, requireCsrf, rejectSqlInjection, requireAdmin, async (req, res) => {
   try {
     const username = cleanUsername(req.body?.username);
     const password = cleanText(req.body?.password, 200);
@@ -669,7 +894,7 @@ app.post("/api/users", requireAuth, requireAdmin, async (req, res) => {
   }
 });
 
-app.patch("/api/users/:username", requireAuth, requireAdmin, async (req, res) => {
+app.patch("/api/users/:username", requireAuth, requireCsrf, rejectSqlInjection, requireAdmin, async (req, res) => {
   try {
     const target = cleanUsername(req.params.username);
     if (!target) return res.status(400).json({ error: "Invalid username." });
@@ -699,7 +924,7 @@ app.patch("/api/users/:username", requireAuth, requireAdmin, async (req, res) =>
   }
 });
 
-app.delete("/api/users/:username", requireAuth, requireAdmin, async (req, res) => {
+app.delete("/api/users/:username", requireAuth, requireCsrf, rejectSqlInjection, requireAdmin, async (req, res) => {
   try {
     const target = cleanUsername(req.params.username);
     if (!target) return res.status(400).json({ error: "Invalid username." });
@@ -713,8 +938,18 @@ app.delete("/api/users/:username", requireAuth, requireAdmin, async (req, res) =
   }
 });
 
-app.post("/api/incidents", requireAuth, async (req, res) => {
-  const check = validateIncidentPayload(req.body, req.user.username);
+app.post("/api/incidents", requireAuth, requireCsrf, rejectSqlInjection, async (req, res) => {
+  let incidentPayload;
+  try {
+    incidentPayload = {
+      ...req.body,
+      lat: req.body?.lat === null || req.body?.lat === undefined || req.body?.lat === "" ? null : decryptCoordinateField(req.body.lat, req.user.dataKey, "incident latitude"),
+      lon: req.body?.lon === null || req.body?.lon === undefined || req.body?.lon === "" ? null : decryptCoordinateField(req.body.lon, req.user.dataKey, "incident longitude")
+    };
+  } catch (err) {
+    return res.status(400).json({ error: err?.message || "Invalid encrypted incident coordinates." });
+  }
+  const check = validateIncidentPayload(incidentPayload, req.user.username);
   if (!check.ok) return res.status(400).json({ error: check.error });
 
   try {
@@ -754,7 +989,7 @@ app.post("/api/incidents", requireAuth, async (req, res) => {
   }
 });
 
-app.post("/api/speed-logs", requireAuth, async (req, res) => {
+app.post("/api/speed-logs", requireAuth, requireCsrf, rejectSqlInjection, async (req, res) => {
   const check = validateSpeedLogPayload(req.body, req.user.username);
   if (!check.ok) return res.status(400).json({ error: check.error });
   try {
@@ -793,14 +1028,42 @@ app.get("/api/health", (_req, res) => {
 
 (async () => {
   try {
-    await initDb();
+    if (!SKIP_DB_INIT) {
+      await initDb();
+    } else {
+      console.warn("Warning: SKIP_DB_INIT=true. Server started without database initialization.");
+    }
     if (JWT_SECRET === "cmrg-dev-secret") {
       console.warn("Warning: JWT_SECRET is using default dev value. Set a strong JWT_SECRET in production.");
     }
-    app.listen(PORT, () => {
-      console.log(`CMRG server running on http://localhost:${PORT}`);
-      console.log(`Database engine: ${DB_CLIENT}`);
-    });
+    const tlsOptions = loadTlsOptions();
+
+    if (tlsOptions) {
+      https.createServer(tlsOptions, app).listen(HTTPS_PORT, () => {
+        console.log(`CMRG HTTPS server running on https://localhost:${HTTPS_PORT}`);
+        console.log(`Database engine: ${DB_CLIENT}`);
+      });
+
+      if (FORCE_HTTPS) {
+        http.createServer((req, res) => {
+          const host = req.headers.host || `localhost:${HTTP_PORT}`;
+          const targetHost = host.replace(/:\d+$/, `:${HTTPS_PORT}`);
+          res.statusCode = 308;
+          res.setHeader("Location", `https://${targetHost}${req.url || "/"}`);
+          res.end();
+        }).listen(HTTP_PORT, () => {
+          console.log(`HTTP redirect server running on http://localhost:${HTTP_PORT} -> https://localhost:${HTTPS_PORT}`);
+        });
+      }
+    } else {
+      app.listen(PORT, () => {
+        console.log(`CMRG server running on http://localhost:${PORT}`);
+        console.log(`Database engine: ${DB_CLIENT}`);
+        if (FORCE_HTTPS) {
+          console.warn("FORCE_HTTPS is enabled but TLS cert material is not set. Native HTTPS is not active.");
+        }
+      });
+    }
   } catch (err) {
     console.error("Failed to start server:", err?.message || err);
     process.exit(1);

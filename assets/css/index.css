@@ -1,0 +1,233 @@
+    :root {
+      --olive: #4b5d2a;
+      --deep-olive: #2f3a1f;
+      --sand: #d7c8a7;
+      --panel: rgba(20, 27, 18, 0.78);
+      --input: rgba(245, 240, 228, 0.95);
+      --accent: #9eb066;
+      --danger: #cc6b6b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      color: #f4f4f4;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background:
+        linear-gradient(rgba(18, 24, 13, 0.72), rgba(18, 24, 13, 0.72)),
+        url("background image.png") center / cover no-repeat fixed;
+    }
+
+    .bg {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background-size: cover;
+      background-position: center;
+      filter: saturate(1.1) contrast(1.05) brightness(0.7);
+      transform: scale(1.05);
+      animation: fadeBg 24s infinite;
+    }
+
+    .bg::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(120deg, rgba(47, 58, 31, 0.88), rgba(47, 58, 31, 0.55)),
+        repeating-linear-gradient(
+          45deg,
+          rgba(215, 200, 167, 0.08),
+          rgba(215, 200, 167, 0.08) 14px,
+          rgba(0, 0, 0, 0.06) 14px,
+          rgba(0, 0, 0, 0.06) 28px
+        );
+      pointer-events: none;
+    }
+
+    .bg-one {
+      background-image: url("background image.png");
+      animation-delay: 0s;
+    }
+
+    .bg-two {
+      background-image: url("background image.png");
+      animation-delay: 8s;
+      opacity: 0;
+    }
+
+    .bg-three {
+      background-image: url("background image.png");
+      animation-delay: 16s;
+      opacity: 0;
+    }
+
+    @keyframes fadeBg {
+      0%, 30% { opacity: 1; }
+      35%, 100% { opacity: 0; }
+    }
+
+    .container {
+      width: min(980px, 94vw);
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(8px);
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .page-logo-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+
+    .page-logo {
+      width: clamp(88px, 10vw, 132px);
+      height: auto;
+      object-fit: contain;
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+    }
+
+    .heading {
+      text-align: center;
+      margin-bottom: 20px;
+      letter-spacing: 0.5px;
+    }
+
+    .heading h1 {
+      font-size: clamp(1.3rem, 2.2vw, 2rem);
+      color: var(--sand);
+    }
+
+    .heading p {
+      color: #f0e8d7;
+      opacity: 0.9;
+      margin-top: 6px;
+      font-size: 0.95rem;
+    }
+
+    .note {
+      margin-top: 10px;
+      font-size: 0.83rem;
+      color: #f6efd9;
+      opacity: 0.95;
+      line-height: 1.5;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 20px;
+    }
+
+    .card h2 {
+      margin-bottom: 14px;
+      color: var(--accent);
+      font-size: 1.15rem;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 0.9rem;
+      color: #f9f9f9;
+    }
+
+    input {
+      width: 100%;
+      padding: 11px 12px;
+      border: none;
+      border-radius: 9px;
+      margin-bottom: 12px;
+      background: var(--input);
+      color: #1d2415;
+      font-size: 0.95rem;
+    }
+
+    input:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      accent-color: var(--accent);
+    }
+
+    .row span {
+      font-size: 0.86rem;
+      color: #efefef;
+      opacity: 0.95;
+    }
+
+    button {
+      width: 100%;
+      border: none;
+      padding: 11px 12px;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.16s ease, filter 0.16s ease;
+    }
+
+    .user-btn {
+      background: linear-gradient(90deg, #7a9150, #a6ba72);
+      color: #1f2417;
+    }
+
+    .admin-btn {
+      background: linear-gradient(90deg, #8b4d4d, #c77a7a);
+      color: #fff;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.03);
+    }
+
+    .msg {
+      margin-top: 10px;
+      font-size: 0.88rem;
+      min-height: 1.2em;
+      color: #ece8de;
+    }
+
+    .msg.error {
+      color: #ffb3b3;
+    }
+
+    .msg.ok {
+      color: #bdf3bc;
+    }
+
+    @media (max-width: 780px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
