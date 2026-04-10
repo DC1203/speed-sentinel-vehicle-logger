@@ -14,6 +14,7 @@ const PORT = Number(process.env.PORT || 3000);
 const JWT_SECRET = process.env.JWT_SECRET || "cmrg-dev-secret";
 const DB_JSON_LIMIT = process.env.DB_JSON_LIMIT || "25mb";
 const COORD_ENCRYPTION_ALGO = "aes-256-gcm";
+const RUNNING_ON_RENDER = String(process.env.RENDER || "false").toLowerCase() === "true";
 
 const DB_CLIENT = String(process.env.DB_CLIENT || "postgres").toLowerCase().trim();
 const DB_URL = String(process.env.DB_URL || "").trim();
@@ -23,7 +24,7 @@ const DB_NAME = String(process.env.DB_NAME || "").trim();
 const DB_USER = String(process.env.DB_USER || "").trim();
 const DB_PASSWORD = String(process.env.DB_PASSWORD || "").trim();
 const DB_SSL = String(process.env.DB_SSL || "false").toLowerCase() === "true";
-const APP_BASE_URL = String(process.env.APP_BASE_URL || "").trim();
+const APP_BASE_URL = String(process.env.APP_BASE_URL || process.env.RENDER_EXTERNAL_URL || "").trim();
 const FORCE_HTTPS = String(process.env.FORCE_HTTPS || "false").toLowerCase() === "true";
 const HTTPS_PORT = Number(process.env.HTTPS_PORT || PORT);
 const HTTP_PORT = Number(process.env.HTTP_PORT || 8080);
@@ -32,7 +33,7 @@ const TLS_CERT_PATH = String(process.env.TLS_CERT_PATH || "").trim();
 const TLS_CA_PATH = String(process.env.TLS_CA_PATH || "").trim();
 const TLS_PFX_PATH = String(process.env.TLS_PFX_PATH || "").trim();
 const TLS_PFX_PASSPHRASE = String(process.env.TLS_PFX_PASSPHRASE || "");
-const TRUST_PROXY = String(process.env.TRUST_PROXY || "false").toLowerCase() === "true";
+const TRUST_PROXY = String(process.env.TRUST_PROXY || (RUNNING_ON_RENDER ? "true" : "false")).toLowerCase() === "true";
 const SKIP_DB_INIT = String(process.env.SKIP_DB_INIT || "false").toLowerCase() === "true";
 
 const cleanEnv = (v) => String(v || "").trim().replace(/^["']|["']$/g, "");
@@ -40,6 +41,10 @@ const CLOUDINARY_CLOUD_NAME = cleanEnv(process.env.CLOUDINARY_CLOUD_NAME);
 const CLOUDINARY_API_KEY = cleanEnv(process.env.CLOUDINARY_API_KEY);
 const CLOUDINARY_API_SECRET = cleanEnv(process.env.CLOUDINARY_API_SECRET);
 const CLOUDINARY_FOLDER = cleanEnv(process.env.CLOUDINARY_FOLDER || "cmrg");
+const SUPABASE_URL = cleanEnv(process.env.SUPABASE_URL);
+const SUPABASE_SERVICE_ROLE_KEY = cleanEnv(process.env.SUPABASE_SERVICE_ROLE_KEY);
+const SUPABASE_STORAGE_BUCKET = cleanEnv(process.env.SUPABASE_STORAGE_BUCKET || "incident-photos");
+const SUPABASE_STORAGE_FOLDER = cleanEnv(process.env.SUPABASE_STORAGE_FOLDER || "cmrg");
 
 const BOOTSTRAP_ADMIN_USERNAME = String(process.env.BOOTSTRAP_ADMIN_USERNAME || "").trim();
 const BOOTSTRAP_ADMIN_PASSWORD = String(process.env.BOOTSTRAP_ADMIN_PASSWORD || "").trim();
@@ -121,7 +126,9 @@ app.use((req, res, next) => {
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)");
   res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
   res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
-  res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self' https://unpkg.com https://cdnjs.cloudflare.com; style-src 'self' https://unpkg.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.cloudinary.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests");
+  const connectSources = ["'self'", "https://api.cloudinary.com"];
+  if (SUPABASE_URL) connectSources.push(SUPABASE_URL);
+  res.setHeader("Content-Security-Policy", `default-src 'self'; script-src 'self' https://unpkg.com https://cdnjs.cloudflare.com; style-src 'self' https://unpkg.com; img-src 'self' data: blob: https:; connect-src ${connectSources.join(" ")}; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests`);
   if (FORCE_HTTPS && isSecure) {
     res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   }
@@ -455,6 +462,35 @@ function cloudinaryEnabled() {
   return Boolean(CLOUDINARY_CLOUD_NAME && CLOUDINARY_API_KEY && CLOUDINARY_API_SECRET);
 }
 
+function supabaseStorageEnabled() {
+  return Boolean(SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY && SUPABASE_STORAGE_BUCKET);
+}
+
+function photoStorageEnabled() {
+  return cloudinaryEnabled() || supabaseStorageEnabled();
+}
+
+function parseDataUrl(dataUrl) {
+  const match = String(dataUrl || "").match(/^data:([^;,]+);base64,(.+)$/);
+  if (!match) throw new Error("Invalid photo payload.");
+  return {
+    mimeType: match[1].toLowerCase(),
+    buffer: Buffer.from(match[2], "base64")
+  };
+}
+
+function extensionForMime(mimeType) {
+  if (mimeType === "image/jpeg") return "jpg";
+  if (mimeType === "image/png") return "png";
+  if (mimeType === "image/webp") return "webp";
+  if (mimeType === "image/gif") return "gif";
+  throw new Error(`Unsupported photo type: ${mimeType}`);
+}
+
+function supabasePublicUrl(objectPath) {
+  return `${SUPABASE_URL}/storage/v1/object/public/${encodeURIComponent(SUPABASE_STORAGE_BUCKET)}/${objectPath.split("/").map(encodeURIComponent).join("/")}`;
+}
+
 function cloudinarySignature(params) {
   const pairs = Object.entries(params)
     .filter(([, v]) => v !== undefined && v !== null && String(v) !== "")
@@ -483,6 +519,37 @@ async function uploadImageToCloudinary(dataUrl, incidentId, index) {
   if (!resp.ok || !data.secure_url) throw new Error(data?.error?.message || "Photo upload failed");
   return String(data.secure_url);
 }
+
+async function uploadImageToSupabaseStorage(dataUrl, incidentId, index) {
+  const { mimeType, buffer } = parseDataUrl(dataUrl);
+  const extension = extensionForMime(mimeType);
+  const objectPath = `${SUPABASE_STORAGE_FOLDER}/incident_${incidentId}_${index}_${Date.now()}.${extension}`;
+  const uploadUrl = `${SUPABASE_URL}/storage/v1/object/${encodeURIComponent(SUPABASE_STORAGE_BUCKET)}/${objectPath.split("/").map(encodeURIComponent).join("/")}`;
+  const resp = await fetch(uploadUrl, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+      apikey: SUPABASE_SERVICE_ROLE_KEY,
+      "Content-Type": mimeType,
+      "x-upsert": "true"
+    },
+    body: buffer
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(data?.message || data?.error || "Photo upload failed");
+  return supabasePublicUrl(objectPath);
+}
+
+async function uploadIncidentPhoto(dataUrl, incidentId, index) {
+  if (supabaseStorageEnabled()) {
+    return uploadImageToSupabaseStorage(dataUrl, incidentId, index);
+  }
+  if (cloudinaryEnabled()) {
+    return uploadImageToCloudinary(dataUrl, incidentId, index);
+  }
+  throw new Error("Photo storage is not configured on server.");
+}
+
 function validateDbPayload(payload) {
   if (!payload || typeof payload !== "object") return { ok: false, error: "Invalid payload." };
   if (!Array.isArray(payload.routes) || !Array.isArray(payload.services) || !Array.isArray(payload.incidents)) {
@@ -957,13 +1024,13 @@ app.post("/api/incidents", requireAuth, requireCsrf, rejectSqlInjection, async (
     let uploadedPhotos = [];
     const photoUploadErrors = [];
     if (incident.photos.length) {
-      if (!cloudinaryEnabled()) {
-        photoUploadErrors.push("Photo storage is not configured on server.");
+      if (!photoStorageEnabled()) {
+        photoUploadErrors.push("Photo storage is not configured on server. Configure Supabase Storage or Cloudinary.");
       } else {
         for (let i = 0; i < incident.photos.length; i += 1) {
           const p = incident.photos[i];
           try {
-            const url = await uploadImageToCloudinary(p.dataUrl, incident.id, i + 1);
+            const url = await uploadIncidentPhoto(p.dataUrl, incident.id, i + 1);
             uploadedPhotos.push({ photoUrl: url, shotType: p.shotType || "", viewAngle: p.viewAngle || "", evidence: p.evidence || "" });
           } catch (err) {
             photoUploadErrors.push(`Photo ${i + 1}: ${err?.message || "upload failed"}`);
