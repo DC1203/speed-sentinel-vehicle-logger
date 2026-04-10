@@ -15,6 +15,7 @@ const JWT_SECRET = process.env.JWT_SECRET || "cmrg-dev-secret";
 const DB_JSON_LIMIT = process.env.DB_JSON_LIMIT || "25mb";
 const COORD_ENCRYPTION_ALGO = "aes-256-gcm";
 const RUNNING_ON_RENDER = String(process.env.RENDER || "false").toLowerCase() === "true";
+const RUNNING_ON_KOYEB = Boolean(String(process.env.KOYEB_PUBLIC_DOMAIN || "").trim());
 
 const DB_CLIENT = String(process.env.DB_CLIENT || "postgres").toLowerCase().trim();
 const DB_URL = String(process.env.DB_URL || "").trim();
@@ -24,7 +25,11 @@ const DB_NAME = String(process.env.DB_NAME || "").trim();
 const DB_USER = String(process.env.DB_USER || "").trim();
 const DB_PASSWORD = String(process.env.DB_PASSWORD || "").trim();
 const DB_SSL = String(process.env.DB_SSL || "false").toLowerCase() === "true";
-const APP_BASE_URL = String(process.env.APP_BASE_URL || process.env.RENDER_EXTERNAL_URL || "").trim();
+const APP_BASE_URL = String(
+  process.env.APP_BASE_URL
+  || process.env.RENDER_EXTERNAL_URL
+  || (RUNNING_ON_KOYEB ? `https://${process.env.KOYEB_PUBLIC_DOMAIN}` : "")
+).trim();
 const FORCE_HTTPS = String(process.env.FORCE_HTTPS || "false").toLowerCase() === "true";
 const HTTPS_PORT = Number(process.env.HTTPS_PORT || PORT);
 const HTTP_PORT = Number(process.env.HTTP_PORT || 8080);
@@ -33,7 +38,10 @@ const TLS_CERT_PATH = String(process.env.TLS_CERT_PATH || "").trim();
 const TLS_CA_PATH = String(process.env.TLS_CA_PATH || "").trim();
 const TLS_PFX_PATH = String(process.env.TLS_PFX_PATH || "").trim();
 const TLS_PFX_PASSPHRASE = String(process.env.TLS_PFX_PASSPHRASE || "");
-const TRUST_PROXY = String(process.env.TRUST_PROXY || (RUNNING_ON_RENDER ? "true" : "false")).toLowerCase() === "true";
+const TRUST_PROXY = String(
+  process.env.TRUST_PROXY
+  || ((RUNNING_ON_RENDER || RUNNING_ON_KOYEB) ? "true" : "false")
+).toLowerCase() === "true";
 const SKIP_DB_INIT = String(process.env.SKIP_DB_INIT || "false").toLowerCase() === "true";
 
 const cleanEnv = (v) => String(v || "").trim().replace(/^["']|["']$/g, "");
