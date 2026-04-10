@@ -38,6 +38,8 @@ temp/
 Thumbs.db
 .vscode/
 .idea/
+.agents/
+skills-lock.json
 
 # sqlite artifacts (legacy/local)
 *.sqlite

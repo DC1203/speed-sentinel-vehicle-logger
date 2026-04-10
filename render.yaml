@@ -6,17 +6,16 @@ services:
     region: oregon
     buildCommand: npm install
     startCommand: npm start
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
       - key: DB_CLIENT
         value: postgres
       - key: DB_URL
-        fromDatabase:
-          name: cmrg-db
-          property: connectionString
+        sync: false
       - key: DB_SSL
-        value: "false"
+        value: "true"
       - key: FORCE_HTTPS
         value: "true"
       - key: JWT_SECRET
@@ -25,9 +24,3 @@ services:
         sync: false
       - key: BOOTSTRAP_ADMIN_PASSWORD
         sync: false
-
-databases:
-  - name: cmrg-db
-    plan: free
-    region: oregon
-    databaseName: cmrg
