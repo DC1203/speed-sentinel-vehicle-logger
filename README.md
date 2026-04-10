@@ -66,25 +66,38 @@ Backend creates these tables automatically in your configured SQL DB:
 - `POST /api/incidents`
 - `GET /api/health`
 
-## 7. Host today (quickest)
+## 7. Supabase setup
 
-1. Push this folder to GitHub.
-2. Create a Render Web Service (or Railway service).
-3. Build command: `npm install`
-4. Start command: `npm start`
-5. Set env var `JWT_SECRET` to a strong random value.
-6. Add Cloudinary env vars for photo storage:
-   - `CLOUDINARY_CLOUD_NAME`
-   - `CLOUDINARY_API_KEY`
-   - `CLOUDINARY_API_SECRET`
-   - `CLOUDINARY_FOLDER` (optional, default `cmrg`)
-7. Deploy and open `/index.html`.
+Supabase is a very good fit for:
+- PostgreSQL database
+- photo storage in a Storage bucket
+
+Important architecture note:
+- this app is still a Node + Express server
+- Supabase does not host this full Express app like Render does
+- use Supabase for database + storage, and host `server.js` on a Node host separately if you want production access
+
+Recommended Supabase setup:
+1. Create a Supabase project.
+2. Copy the Supabase Postgres connection string into `DB_URL`.
+3. Set `DB_CLIENT=postgres`.
+4. Set `DB_SSL=true`.
+5. Create a public Storage bucket, for example `incident-photos`.
+6. Add these env vars:
+   - `SUPABASE_URL`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+   - `SUPABASE_STORAGE_BUCKET`
+   - `SUPABASE_STORAGE_FOLDER` (optional, default `cmrg`)
+7. Set `JWT_SECRET`, `BOOTSTRAP_ADMIN_USERNAME`, and `BOOTSTRAP_ADMIN_PASSWORD`.
+8. Start the app with `npm start`.
 
 ## 8. Notes
 
 - Set `DB_CLIENT=postgres` or `DB_CLIENT=mysql`.
 - Provide `DB_URL` (recommended) or split DB env vars in `.env.example`.
-- Incident photos are uploaded to Cloudinary and only URL references are stored in DB.
+- Supabase Postgres works with the existing Knex setup because it is standard PostgreSQL.
+- Incident photos can now be uploaded to Supabase Storage or Cloudinary, and only URL references are stored in DB.
+- If both Supabase Storage and Cloudinary are configured, Supabase Storage is used first.
 - API now includes rate limiting and request payload validation.
 - Exactly one admin is allowed by backend rules.
 
@@ -325,38 +338,34 @@ git commit -m "Stop tracking local environment file"
 git push
 ```
 
-## 13. Render deployment settings
+## 13. Supabase deployment notes
 
-Create a Render Web Service with:
-- Runtime: `Node`
-- Build Command: `npm install`
-- Start Command: `npm start`
-
-If Render terminates TLS at the platform edge, use these env vars:
+Use these env vars when connecting this app to Supabase:
 - `NODE_ENV=production`
-- `PORT=10000`
 - `JWT_SECRET=<strong-random-secret>`
 - `DB_CLIENT=postgres`
-- `DB_URL=<full-render-postgres-url>`
+- `DB_URL=<full-supabase-postgres-url>`
 - `DB_SSL=true`
-- `CLOUDINARY_CLOUD_NAME=<value>`
-- `CLOUDINARY_API_KEY=<value>`
-- `CLOUDINARY_API_SECRET=<value>`
-- `CLOUDINARY_FOLDER=cmrg`
+- `SUPABASE_URL=https://YOUR-PROJECT.supabase.co`
+- `SUPABASE_SERVICE_ROLE_KEY=<service-role-key>`
+- `SUPABASE_STORAGE_BUCKET=incident-photos`
+- `SUPABASE_STORAGE_FOLDER=cmrg`
 - `BOOTSTRAP_ADMIN_USERNAME=<value>`
 - `BOOTSTRAP_ADMIN_PASSWORD=<value>`
+
+If your Node host terminates TLS at a reverse proxy or platform edge, also set:
 - `FORCE_HTTPS=true`
 - `TRUST_PROXY=true`
-- `APP_BASE_URL=https://YOUR-RENDER-DOMAIN.onrender.com`
+- `APP_BASE_URL=https://YOUR-APP-DOMAIN`
 
-Recommended Render notes:
-- do not set `TLS_KEY_PATH`, `TLS_CERT_PATH`, or `TLS_PFX_PATH` on Render if HTTPS is terminated by Render
-- do not set `HTTPS_PORT` / `HTTP_PORT` unless you are managing TLS inside the Node process yourself
-- keep `SKIP_DB_INIT=false` in normal deployment
+Important free-tier note:
+- Supabase free tier can cover your database and photo storage
+- this repository still needs a Node runtime somewhere for `server.js`
+- if you want the entire app to live only inside Supabase, the backend must be rewritten into Supabase Edge Functions or direct client-side Supabase access
 
 After deployment, verify:
-- `https://YOUR-RENDER-DOMAIN.onrender.com/api/health`
-- login page loads over HTTPS
+- `/api/health`
 - admin login works
 - `/api/db` loads data after login
-- incident submission and speed-log submission succeed
+- incident submission stores rows in Supabase Postgres
+- incident photo upload stores files in the Supabase bucket
