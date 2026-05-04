@@ -211,6 +211,28 @@
       setMsg("usersMsg", `Users loaded: ${(data.users || []).length}`, true);
     }
 
+    async function saveFaultCatalogEntry(entry) {
+      const res = await apiFetch("/api/faults", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(entry)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not save fault");
+      await refreshFromServer();
+    }
+
+    async function deleteFaultCatalogEntry(name) {
+      const res = await apiFetch(`/api/faults/${encodeURIComponent(name)}`, {
+        method: "DELETE"
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not delete fault");
+      await refreshFromServer();
+    }
+
     async function createUser() {
       if (!isAdmin) return;
       const form = readUserForm();
@@ -533,30 +555,36 @@
       setMsg("serviceMsg", "Selected services deleted.");
     });
 
-    q("saveFault").addEventListener("click", () => {
+    q("saveFault").addEventListener("click", async () => {
       const name = q("faultName").value.trim();
       const remedy = q("faultRemedy").value.trim();
       const spares = q("faultSpares").value.split(",").map((s) => s.trim()).filter(Boolean);
       if (!name || !remedy) return setMsg("faultMsg", "Fault name and remedy are required.", false);
-      db.faultCatalog[name] = { remedy, spares };
-      saveDB();
-      renderFaults();
-      q("faultName").value = "";
-      q("faultRemedy").value = "";
-      q("faultSpares").value = "";
-      setMsg("faultMsg", "Fault catalog updated.");
+      try {
+        await saveFaultCatalogEntry({ name, remedy, spares });
+        renderFaults();
+        q("faultName").value = "";
+        q("faultRemedy").value = "";
+        q("faultSpares").value = "";
+        setMsg("faultMsg", "Fault catalog updated.");
+      } catch (err) {
+        setMsg("faultMsg", err.message || "Could not save fault.", false);
+      }
     });
 
-    q("delFault").addEventListener("click", () => {
+    q("delFault").addEventListener("click", async () => {
       const name = q("faultName").value.trim();
       if (!name || !db.faultCatalog[name]) return setMsg("faultMsg", "Enter an existing fault name to delete.", false);
-      delete db.faultCatalog[name];
-      saveDB();
-      renderFaults();
-      q("faultName").value = "";
-      q("faultRemedy").value = "";
-      q("faultSpares").value = "";
-      setMsg("faultMsg", "Fault deleted.");
+      try {
+        await deleteFaultCatalogEntry(name);
+        renderFaults();
+        q("faultName").value = "";
+        q("faultRemedy").value = "";
+        q("faultSpares").value = "";
+        setMsg("faultMsg", "Fault deleted.");
+      } catch (err) {
+        setMsg("faultMsg", err.message || "Could not delete fault.", false);
+      }
     });
 
     q("refreshIncidents").addEventListener("click", async () => {

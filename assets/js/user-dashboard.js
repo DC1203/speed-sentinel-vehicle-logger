@@ -1196,6 +1196,70 @@
         lastPoint: null
       }
     };
+    let lastSubmittedIncident = null;
+
+    const categoryRemedyFallbacks = {
+      "Engine System": {
+        remedy: "Stop in a safe place, keep the engine off if abnormal noise, smoke or high temperature is present, check oil/coolant/fuel supply, inspect belts and leaks, and call recovery if the fault persists.",
+        spares: ["Engine Oil", "Coolant", "Fuel Filter", "Drive Belt", "Basic Tool Kit"]
+      },
+      "Fuel System": {
+        remedy: "Stop away from ignition sources, inspect for leakage or air entry, check filter and pump supply, avoid repeated cranking, and repair the fuel line before movement.",
+        spares: ["Fuel Filter", "Fuel Hose", "Hose Clamp Set", "Injector Cleaner", "Fuel Pump Relay"]
+      },
+      "Cooling System": {
+        remedy: "Stop vehicle in a safe zone, allow engine to cool, check coolant level, radiator, fan, hoses and water pump area, and do not open the radiator cap while hot.",
+        spares: ["Coolant", "Radiator Cap", "Coolant Hose", "Hose Clamp Set", "Thermostat"]
+      },
+      "Electrical System": {
+        remedy: "Switch off non-essential loads, inspect battery terminals, fuses, relays, alternator belt and wiring, isolate any short circuit, and jump-start or recover only after checks.",
+        spares: ["Fuse Set", "Relay Set", "Battery Terminal Kit", "Alternator Belt", "Insulation Tape"]
+      },
+      "Transmission System": {
+        remedy: "Avoid forcing gear engagement, check clutch operation and transmission oil leakage, move only at low load if safe, and arrange workshop inspection for slipping or grinding.",
+        spares: ["Transmission Oil", "Clutch Cable/Kit", "Gear Linkage Bush", "Hydraulic Fluid"]
+      },
+      "Brake System": {
+        remedy: "Stop immediately in a safe place, do not continue normal driving, check brake fluid level, visible leaks, pedal pressure, pads/discs and ABS warning, then recover if braking is weak.",
+        spares: ["Brake Fluid", "Brake Pad Set", "Hydraulic Seal Kit", "Brake Hose", "Bleeding Kit"]
+      },
+      "Steering System": {
+        remedy: "Reduce speed, stop safely, check power steering fluid/leaks, tie rod ends, steering rack play and tyre condition, and recover if steering is heavy or loose.",
+        spares: ["Power Steering Fluid", "Tie Rod End", "Steering Hose", "Rack Boot"]
+      },
+      "Suspension System": {
+        remedy: "Drive slowly only if stable, inspect springs, shock absorbers, control arms and mounting points, avoid rough ground, and recover if the vehicle is leaning or unstable.",
+        spares: ["Shock Absorber", "Suspension Bush Kit", "Ball Joint", "Spring Clamp"]
+      },
+      "Tyre & Wheel System": {
+        remedy: "Stop on level ground, secure the vehicle, inspect tyre pressure, puncture, rim damage and wheel nuts, fit spare wheel if serviceable, and avoid high speed after repair.",
+        spares: ["Spare Wheel", "Puncture Repair Kit", "Wheel Nut Set", "Jack", "Tyre Inflator"]
+      },
+      "Exhaust System": {
+        remedy: "Inspect exhaust pipe, silencer, clamps and smoke condition, avoid enclosed areas if fumes are present, and continue only if leakage/noise does not affect safety.",
+        spares: ["Exhaust Clamp", "Gasket", "Silencer Mount", "Heat Wrap"]
+      },
+      "Body / Structural System": {
+        remedy: "Inspect chassis/body damage, secure loose panels and equipment, avoid load stress on cracked parts, and recover if structural alignment or mounting safety is doubtful.",
+        spares: ["Fastener Kit", "Body Clamp", "Welding Support Kit", "Rust Treatment"]
+      },
+      "HVAC System (Heating / Ventilation / AC)": {
+        remedy: "Check compressor engagement, belt, blower, fuse and visible gas/oil leakage, isolate HVAC if it affects engine load, and repair at workshop.",
+        spares: ["AC Fuse/Relay", "Cabin Filter", "Blower Resistor", "AC Belt"]
+      },
+      "Drivetrain / Axle System": {
+        remedy: "Stop if grinding, clicking or loss of drive is present, inspect axle/CV/propeller shaft and differential leaks, avoid further movement under load, and recover if damaged.",
+        spares: ["CV Boot Kit", "U-Joint", "Differential Oil", "Axle Seal"]
+      },
+      "Safety System": {
+        remedy: "Drive cautiously only if essential, check warning lamps and related sensors, avoid aggressive manoeuvres, and send for diagnostic scan before full operation.",
+        spares: ["Sensor Connector Kit", "ABS Sensor", "Fuse Set", "Diagnostic Scan"]
+      },
+      "Instrumentation / Dashboard System": {
+        remedy: "Cross-check the warning with physical symptoms, inspect fuses, sensors and connectors, note the readings, and diagnose before relying on the instrument display.",
+        spares: ["Fuse Set", "Sensor Connector Kit", "Instrument Relay", "Diagnostic Scan"]
+      }
+    };
 
     const loggedUser = sessionStorage.getItem("cmrg_user");
     if (!loggedUser) {
@@ -1541,7 +1605,8 @@
     }
 
     function loadRemedyFaultOptions() {
-      const faults = Object.keys(db.faultCatalog);
+      const structuredFaults = Object.values(vehicleFaultStructure).flat();
+      const faults = [...new Set([...Object.keys(db.faultCatalog), ...structuredFaults])];
       const html = `<option value="">Select fault type</option>` + faults.map((f) => `<option>${f}</option>`).join("");
       remedyFaultSelect.innerHTML = html;
     }
@@ -1577,6 +1642,47 @@
       return bestScore > 0 ? bestKey : null;
     }
 
+    function findFaultCategory(faultName) {
+      const target = normalizeKey(faultName);
+      if (!target) return "";
+      return Object.entries(vehicleFaultStructure).find(([, faults]) =>
+        faults.some((fault) => normalizeKey(fault) === target)
+      )?.[0] || "";
+    }
+
+    function inferFaultRemedy(faultName) {
+      const category = findFaultCategory(faultName);
+      const base = categoryRemedyFallbacks[category] || {
+        remedy: "Record the visible symptoms, stop in a safe place if operation is unsafe, inspect the affected assembly, and escalate to recovery/workshop support if the fault cannot be cleared.",
+        spares: ["Basic Tool Kit", "Fastener Kit", "Diagnostic Check"]
+      };
+      const key = normalizeKey(faultName);
+      const spares = new Set(base.spares || []);
+      let remedy = base.remedy;
+
+      if (key.includes("overheat") || key.includes("coolant") || key.includes("radiator")) {
+        remedy = "Stop vehicle in a safe zone, allow engine to cool, check coolant level, radiator blockage/leakage, hose condition and fan operation. Do not continue if temperature rises again.";
+        ["Coolant", "Radiator Cap", "Coolant Hose", "Hose Clamp Set"].forEach((sp) => spares.add(sp));
+      } else if (key.includes("brake")) {
+        remedy = "Stop immediately, check brake fluid level/leakage and pedal pressure, inspect pads/discs/lines, and do not continue normal movement until braking is restored.";
+        ["Brake Fluid", "Brake Hose", "Brake Pad Set", "Hydraulic Seal Kit"].forEach((sp) => spares.add(sp));
+      } else if (key.includes("battery") || key.includes("alternator") || key.includes("starter") || key.includes("fuse") || key.includes("wiring")) {
+        remedy = "Inspect battery terminals, fuses, relays, alternator belt/output and starter wiring. Isolate short circuits and use jump-start only after confirming cables are safe.";
+        ["Fuse Set", "Relay Set", "Battery Terminal Kit", "Alternator Belt"].forEach((sp) => spares.add(sp));
+      } else if (key.includes("tyre") || key.includes("puncture") || key.includes("wheel") || key.includes("rim")) {
+        remedy = "Stop on level ground, secure the vehicle, inspect tyre/rim and wheel nuts, fit a serviceable spare or repair puncture, then proceed slowly for re-check.";
+        ["Spare Wheel", "Puncture Repair Kit", "Jack", "Wheel Nut Set"].forEach((sp) => spares.add(sp));
+      } else if (key.includes("fuel") || key.includes("injector") || key.includes("pump")) {
+        remedy = "Keep away from ignition sources, inspect fuel leakage/filter/pump/injector symptoms, prime only if safe, and repair leaks before attempting movement.";
+        ["Fuel Filter", "Fuel Hose", "Hose Clamp Set", "Fuel Pump Relay"].forEach((sp) => spares.add(sp));
+      }
+
+      return {
+        remedy,
+        spares: Array.from(spares)
+      };
+    }
+
     function buildAutoRemedyBundle(faults) {
       const uniqueFaults = [...new Set((faults || []).filter(Boolean))];
       const remedyLines = [];
@@ -1585,7 +1691,9 @@
       uniqueFaults.forEach((fault) => {
         const matchKey = findCatalogFaultKey(fault);
         if (!matchKey || !db.faultCatalog[matchKey]) {
-          remedyLines.push(`${fault}: Remedy not found in catalog. Add this fault in admin catalog.`);
+          const fallback = inferFaultRemedy(fault);
+          remedyLines.push(`${fault}: ${fallback.remedy}`);
+          fallback.spares.forEach((sp) => spareSet.add(sp));
           return;
         }
         const info = db.faultCatalog[matchKey];
@@ -1684,9 +1792,126 @@
       return reportLogoPromise;
     }
 
+    function escapePdfText(value) {
+      return String(value ?? "").replace(/[\\()]/g, "\\$&").replace(/[^\x09\x0A\x0D\x20-\x7E]/g, "");
+    }
+
+    function splitReportLine(line, max = 92) {
+      const words = String(line ?? "").split(/\s+/).filter(Boolean);
+      const lines = [];
+      let current = "";
+      words.forEach((word) => {
+        const next = current ? `${current} ${word}` : word;
+        if (next.length > max && current) {
+          lines.push(current);
+          current = word;
+        } else {
+          current = next;
+        }
+      });
+      if (current) lines.push(current);
+      return lines.length ? lines : [""];
+    }
+
+    function downloadFallbackPdf(fileName, title, lines) {
+      const pageHeight = 842;
+      const marginX = 42;
+      const startY = 800;
+      const lineHeight = 14;
+      const pages = [];
+      let pageLines = [];
+      let y = startY;
+
+      lines.flatMap((line) => splitReportLine(line)).forEach((line) => {
+        if (y < 48) {
+          pages.push(pageLines);
+          pageLines = [];
+          y = startY;
+        }
+        pageLines.push({ text: line, y });
+        y -= lineHeight;
+      });
+      pages.push(pageLines);
+
+      const objects = ["<< /Type /Catalog /Pages 2 0 R >>"];
+      const pageKids = [];
+      const contentObjectStart = 3;
+      pages.forEach((page, index) => {
+        const contentObjectId = contentObjectStart + index * 2;
+        const pageObjectId = contentObjectId + 1;
+        const content = [
+          "BT",
+          "/F1 11 Tf",
+          `${marginX} ${startY + 20} Td`,
+          `(${escapePdfText(title)}) Tj`,
+          "ET",
+          ...page.flatMap((entry) => [
+            "BT",
+            "/F1 10 Tf",
+            `${marginX} ${entry.y} Td`,
+            `(${escapePdfText(entry.text)}) Tj`,
+            "ET"
+          ])
+        ].join("\n");
+        objects.push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+        objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 ${pageHeight}] /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> /Contents ${contentObjectId} 0 R >>`);
+        pageKids.push(`${pageObjectId} 0 R`);
+      });
+      objects.splice(1, 0, `<< /Type /Pages /Kids [${pageKids.join(" ")}] /Count ${pages.length} >>`);
+
+      let pdf = "%PDF-1.4\n";
+      const offsets = [0];
+      objects.forEach((object, index) => {
+        offsets.push(pdf.length);
+        pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+      });
+      const xrefOffset = pdf.length;
+      pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+      offsets.slice(1).forEach((offset) => {
+        pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
+      });
+      pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+
+      const blob = new Blob([pdf], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function downloadIncidentPdfFallback(incident) {
+      const title = "CIVIL MIL RECOVERY GRID AOS DIV - INCIDENT REPORT";
+      const lines = [
+        `Incident ID: ${incident.id}`,
+        `User: ${incident.user}`,
+        `Date / Time: ${`${incident.date || ""} ${incident.time || ""}`.trim()}`,
+        `Vehicle No: ${incident.vehNo}`,
+        `Vehicle Type: ${incident.vehType}`,
+        `Odometer (KM): ${incident.odometerKm ?? ""}`,
+        `Load Condition: ${incident.loadCondition}`,
+        `Severity: ${incident.severityLevel}`,
+        `Road Type: ${incident.roadType}`,
+        `Speed before issue: ${incident.speedBeforeIssue || ""}`,
+        `Fault Category: ${incident.faultCategory || ""}`,
+        `Faults: ${(incident.faultTypes || []).join(", ")}`,
+        `Visible Features: ${(incident.features || []).join(", ")}`,
+        `Location (Lat, Lon): ${incident.lat ?? ""}, ${incident.lon ?? ""}`,
+        `Route: ${incident.routeFrom || ""} -> ${incident.routeTo || ""}`,
+        `Auto Remedies: ${(incident.autoRemedies || []).join(" | ")}`,
+        `Spares Required: ${resolveIncidentSpares(incident).join(", ")}`,
+        `Photo Count: ${(incident.photos || []).length}`,
+        `Photo Details: ${(incident.photos || []).map((p, i) => `Photo ${i + 1}: Shot=${p.shotType || "-"}, Angle=${p.viewAngle || "-"}, Evidence=${p.evidence || "-"}`).join(" | ")}`
+      ];
+      downloadFallbackPdf(`incident-report-${incident.id}.pdf`, title, lines);
+    }
+
     async function downloadIncidentPdf(incident) {
       if (!window.jspdf || !window.jspdf.jsPDF) {
-        document.getElementById("incidentMsg").textContent = "PDF library not loaded. Could not auto-download report.";
+        downloadIncidentPdfFallback(incident);
         return;
       }
 
@@ -1792,7 +2017,11 @@
       }
 
       const fileName = `incident-report-${incident.id}.pdf`;
-      doc.save(fileName);
+      try {
+        doc.save(fileName);
+      } catch {
+        downloadIncidentPdfFallback(incident);
+      }
     }
 
     function renderAdvisory() {
@@ -2260,6 +2489,7 @@
     const openCameraBtn = document.getElementById("openCameraBtn");
     const captureCameraBtn = document.getElementById("captureCameraBtn");
     const closeCameraBtn = document.getElementById("closeCameraBtn");
+    const downloadIncidentPdfBtn = document.getElementById("downloadIncidentPdfBtn");
     const cameraPreview = document.getElementById("cameraPreview");
     const cameraCanvas = document.getElementById("cameraCanvas");
     const photoList = document.getElementById("photoList");
@@ -2432,6 +2662,11 @@
       photoInput.value = "";
     });
 
+    downloadIncidentPdfBtn.addEventListener("click", async () => {
+      if (!lastSubmittedIncident) return;
+      await downloadIncidentPdf(lastSubmittedIncident);
+    });
+
     document.getElementById("incidentForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const vehNo = document.getElementById("vehNo").value.trim();
@@ -2525,6 +2760,15 @@
 
       db.incidents.push(incident);
       saveDB();
+      lastSubmittedIncident = incident;
+      downloadIncidentPdfBtn.classList.remove("hidden");
+      renderAutoRemedy(autoRemedyBundle);
+      document.getElementById("remedyText").innerHTML = autoRemedyBundle.remedies.length
+        ? autoRemedyBundle.remedies.map((line) => `<div>${line}</div>`).join("")
+        : "No remedy generated.";
+      document.getElementById("sparesList").innerHTML = autoRemedyBundle.spares.length
+        ? autoRemedyBundle.spares.map((s) => `<div class="item">${s}</div>`).join("")
+        : '<div class="item">No spares identified from current catalog mapping.</div>';
       let photoWarnings = [];
       try {
         const apiRes = await apiFetch("/api/incidents", {
@@ -2548,22 +2792,15 @@
         }
       } catch (err) {
         await downloadIncidentPdf(incident);
-        msg.textContent = `Incident saved locally but server sync failed: ${err.message || "unknown error"}`;
+        msg.textContent = `Incident saved locally. Remedies and PDF generated, but server sync failed: ${err.message || "unknown error"}`;
         return;
       }
       if (photoWarnings.length) {
-        msg.textContent = `Incident saved to database, but some photos failed to upload: ${photoWarnings.join(" | ")}`;
+        msg.textContent = `Incident saved to database. Remedies generated, but some photos failed to upload: ${photoWarnings.join(" | ")}`;
       } else {
-        msg.textContent = "Incident saved to database. Remedies and spares auto-generated.";
+        msg.textContent = "Incident saved to database. Remedies, spares and PDF generated.";
       }
-      renderAutoRemedy(autoRemedyBundle);
-      document.getElementById("remedyText").innerHTML = autoRemedyBundle.remedies.length
-        ? autoRemedyBundle.remedies.map((line) => `<div>${line}</div>`).join("")
-        : "No remedy generated.";
-      document.getElementById("sparesList").innerHTML = autoRemedyBundle.spares.length
-        ? autoRemedyBundle.spares.map((s) => `<div class="item">${s}</div>`).join("")
-        : '<div class="item">No spares identified from current catalog mapping.</div>';
-      downloadIncidentPdf(incident);
+      await downloadIncidentPdf(incident);
 
       if (incident.lat !== null && incident.lon !== null) {
         addCircleMarker(incident.lat, incident.lon, markerColor("incident"), `Incident: ${incident.vehNo}<br/>${incident.faultTypes.join(", ")}`).addTo(incidentMarkers);
@@ -2595,14 +2832,18 @@
       const fault = document.getElementById("remedyFault").value;
       const text = document.getElementById("remedyText");
       const list = document.getElementById("sparesList");
-      if (!fault || !db.faultCatalog[fault]) {
+      if (!fault) {
         text.textContent = "Please choose a valid fault.";
         list.innerHTML = "";
         return;
       }
-      const info = db.faultCatalog[fault];
+      const matchKey = findCatalogFaultKey(fault);
+      const info = matchKey && db.faultCatalog[matchKey] ? db.faultCatalog[matchKey] : inferFaultRemedy(fault);
       text.textContent = info.remedy;
-      list.innerHTML = info.spares.map((s) => `<div class="item">${s}</div>`).join("");
+      const spares = Array.isArray(info.spares) ? info.spares : [];
+      list.innerHTML = spares.length
+        ? spares.map((s) => `<div class="item">${s}</div>`).join("")
+        : '<div class="item">No spares identified from current catalog mapping.</div>';
     });
 
     function loadExistingIncidents() {

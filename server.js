@@ -275,6 +275,47 @@ async function insertFaultAndGetId(trx, row) {
   return Number(Array.isArray(inserted) ? inserted[0] : inserted);
 }
 
+async function upsertFaultCatalogEntry(name, info) {
+  const faultName = cleanText(name, 150);
+  const remedy = cleanText(info?.remedy, 2000);
+  const spares = uniqueStrings(info?.spares, 120, 200);
+  if (!faultName || !remedy) {
+    throw new Error("Fault name and remedy are required.");
+  }
+
+  await db.transaction(async (trx) => {
+    const existingRows = await trx("faults").select("id").where({ name: faultName }).orderBy("id", "asc");
+    let faultId;
+
+    if (existingRows.length) {
+      faultId = Number(existingRows[0].id);
+      await trx("faults").where({ id: faultId }).update({ remedy });
+      await trx("fault_spares").where({ fault_id: faultId }).del();
+
+      const duplicateIds = existingRows.slice(1).map((row) => Number(row.id)).filter(Number.isFinite);
+      if (duplicateIds.length) {
+        await trx("faults").whereIn("id", duplicateIds).del();
+      }
+    } else {
+      faultId = await insertFaultAndGetId(trx, { name: faultName, remedy });
+    }
+
+    for (const spare of spares) {
+      await trx("fault_spares").insert({ fault_id: faultId, spare_name: spare });
+    }
+  });
+
+  return { name: faultName, remedy, spares };
+}
+
+async function deleteFaultCatalogEntry(name) {
+  const faultName = cleanText(name, 150);
+  if (!faultName) {
+    throw new Error("Fault name is required.");
+  }
+  return db("faults").where({ name: faultName }).del();
+}
+
 function requireAuth(req, res, next) {
   const auth = req.headers.authorization || "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
@@ -943,6 +984,29 @@ app.post("/api/db", requireAuth, requireCsrf, rejectSqlInjection, requireEditorO
   const chk = validateDbPayload(decryptedPayload);
   if (!chk.ok) return res.status(400).json({ error: chk.error });
   try { await replaceDbFromPayload(decryptedPayload || {}); res.json({ ok: true }); } catch { res.status(500).json({ error: "Could not save database" }); }
+});
+
+app.post("/api/faults", requireAuth, requireCsrf, rejectSqlInjection, requireEditorOrAdmin, async (req, res) => {
+  try {
+    const fault = await upsertFaultCatalogEntry(req.body?.name, req.body);
+    res.json({ ok: true, fault });
+  } catch (err) {
+    const message = err?.message || "Could not save fault";
+    const status = message === "Fault name and remedy are required." ? 400 : 500;
+    res.status(status).json({ error: message });
+  }
+});
+
+app.delete("/api/faults/:name", requireAuth, requireCsrf, rejectSqlInjection, requireEditorOrAdmin, async (req, res) => {
+  try {
+    const deleted = await deleteFaultCatalogEntry(req.params.name);
+    if (!deleted) return res.status(404).json({ error: "Fault not found" });
+    res.json({ ok: true, deleted: Number(deleted) });
+  } catch (err) {
+    const message = err?.message || "Could not delete fault";
+    const status = message === "Fault name is required." ? 400 : 500;
+    res.status(status).json({ error: message });
+  }
 });
 
 app.get("/api/users", requireAuth, requireAdmin, async (_req, res) => {
