@@ -1197,6 +1197,7 @@
       }
     };
     let lastSubmittedIncident = null;
+    let lastIncidentPdfUrl = "";
 
     const categoryRemedyFallbacks = {
       "Engine System": {
@@ -1813,7 +1814,30 @@
       return lines.length ? lines : [""];
     }
 
-    function downloadFallbackPdf(fileName, title, lines) {
+    function setIncidentPdfLink(fileName, blob) {
+      const link = document.getElementById("incidentPdfLink");
+      if (!link) return "";
+      if (lastIncidentPdfUrl) URL.revokeObjectURL(lastIncidentPdfUrl);
+      lastIncidentPdfUrl = URL.createObjectURL(blob);
+      link.href = lastIncidentPdfUrl;
+      link.download = fileName;
+      link.textContent = "Open PDF";
+      link.classList.remove("hidden");
+      return lastIncidentPdfUrl;
+    }
+
+    function downloadPdfBlob(fileName, blob) {
+      const url = setIncidentPdfLink(fileName, blob);
+      if (!url) return;
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    function buildFallbackPdfBlob(title, lines) {
       const pageHeight = 842;
       const marginX = 42;
       const startY = 800;
@@ -1872,15 +1896,7 @@
       });
       pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
 
-      const blob = new Blob([pdf], { type: "application/pdf" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return new Blob([pdf], { type: "application/pdf" });
     }
 
     function downloadIncidentPdfFallback(incident) {
@@ -1906,7 +1922,8 @@
         `Photo Count: ${(incident.photos || []).length}`,
         `Photo Details: ${(incident.photos || []).map((p, i) => `Photo ${i + 1}: Shot=${p.shotType || "-"}, Angle=${p.viewAngle || "-"}, Evidence=${p.evidence || "-"}`).join(" | ")}`
       ];
-      downloadFallbackPdf(`incident-report-${incident.id}.pdf`, title, lines);
+      const fileName = `incident-report-${incident.id}.pdf`;
+      downloadPdfBlob(fileName, buildFallbackPdfBlob(title, lines));
     }
 
     async function downloadIncidentPdf(incident) {
@@ -2018,7 +2035,7 @@
 
       const fileName = `incident-report-${incident.id}.pdf`;
       try {
-        doc.save(fileName);
+        downloadPdfBlob(fileName, doc.output("blob"));
       } catch {
         downloadIncidentPdfFallback(incident);
       }
@@ -2762,6 +2779,7 @@
       saveDB();
       lastSubmittedIncident = incident;
       downloadIncidentPdfBtn.classList.remove("hidden");
+      document.getElementById("incidentPdfLink").classList.add("hidden");
       renderAutoRemedy(autoRemedyBundle);
       document.getElementById("remedyText").innerHTML = autoRemedyBundle.remedies.length
         ? autoRemedyBundle.remedies.map((line) => `<div>${line}</div>`).join("")
@@ -2792,13 +2810,13 @@
         }
       } catch (err) {
         await downloadIncidentPdf(incident);
-        msg.textContent = `Incident saved locally. Remedies and PDF generated, but server sync failed: ${err.message || "unknown error"}`;
+        msg.textContent = `Incident saved locally. Remedies and PDF generated, but server sync failed: ${err.message || "unknown error"}. If it did not download, tap Open PDF.`;
         return;
       }
       if (photoWarnings.length) {
-        msg.textContent = `Incident saved to database. Remedies generated, but some photos failed to upload: ${photoWarnings.join(" | ")}`;
+        msg.textContent = `Incident saved to database. Remedies generated, but some photos failed to upload: ${photoWarnings.join(" | ")}. If the PDF did not download, tap Open PDF.`;
       } else {
-        msg.textContent = "Incident saved to database. Remedies, spares and PDF generated.";
+        msg.textContent = "Incident saved to database. Remedies, spares and PDF generated. If it did not download, tap Open PDF.";
       }
       await downloadIncidentPdf(incident);
 
