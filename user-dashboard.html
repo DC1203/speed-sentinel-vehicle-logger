@@ -3,23 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CIVIL MIL RECOVERY GRID AOS DIV - User Dashboard</title>
-  <link
-    rel="stylesheet"
-    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
-    crossorigin=""
-  />
-    <link rel="stylesheet" href="./assets/css/user-dashboard.css" />
+  <title>SpeedSentinel Vehicle Logger - User Dashboard</title>
+  <link rel="stylesheet" href="./assets/css/user-dashboard.css" />
 </head>
 <body>
   <div class="wrap">
     <div class="page-logo-wrap">
-      <img class="page-logo" src="/logo.png" alt="CMRG Logo" />
+      <img class="page-logo" src="/logo.png" alt="SpeedSentinel logo" />
     </div>
     <header class="topbar">
       <div>
-        <h1>CIVIL MIL RECOVERY GRID AOS DIV - USER DASHBOARD</h1>
+        <h1>SPEEDSENTINEL VEHICLE LOGGER</h1>
         <div class="note">Logged in user: <strong id="loggedUser">User</strong></div>
       </div>
       <div class="meta">
@@ -30,67 +24,18 @@
     </header>
 
     <div class="tabs">
-      <button class="tab-btn active" data-tab="location">Location + Route</button>
-      <button class="tab-btn" data-tab="speedmonitor">Speed Monitor</button>
+      <button class="tab-btn active" data-tab="speedmonitor">Speed Sensor</button>
       <button class="tab-btn" data-tab="speedlogs">Speed Logs</button>
-      <button class="tab-btn" data-tab="advisory">Route Advisory</button>
-      <button class="tab-btn" data-tab="incident">Incident Report</button>
-      <button class="tab-btn" data-tab="remedy">Remedies</button>
-      <button class="tab-btn" data-tab="maptab">Map + Proximity</button>
     </div>
 
-    <section id="location" class="tab-panel active panel">
-      <h2>1) Location and Route Selection</h2>
-      <div class="two">
-        <div>
-          <label>Auto-detected Latitude</label>
-          <input id="autoLat" type="text" readonly />
-        </div>
-        <div>
-          <label>Auto-detected Longitude</label>
-          <input id="autoLon" type="text" readonly />
-        </div>
-      </div>
-      <div class="stack">
-        <button id="detectBtn" class="btn btn-blue" type="button">Detect My Location</button>
-        <button id="openSpeedTabBtn" class="btn btn-olive" type="button" disabled>Go to Speed Monitor</button>
-      </div>
-      <div class="two mt-10">
-        <div>
-          <label>Current Latitude (manual override)</label>
-          <input id="manualLat" type="number" step="any" placeholder="e.g. 28.6139" />
-        </div>
-        <div>
-          <label>Current Longitude (manual override)</label>
-          <input id="manualLon" type="number" step="any" placeholder="e.g. 77.2090" />
-        </div>
-      </div>
-      <div class="stack">
-        <button id="registerCoordBtn" class="btn btn-olive" type="button">Register Current Lat/Lon</button>
-      </div>
-      <div class="note" id="coordMsg"></div>
-      <hr class="section-rule" />
-      <div class="two">
-        <div>
-          <label for="routeFrom">Route From</label>
-          <select id="routeFrom"></select>
-        </div>
-        <div>
-          <label for="routeTo">Route To</label>
-          <select id="routeTo"></select>
-        </div>
-      </div>
-      <div class="note">Route options are loaded from database records.</div>
-    </section>
-
-    <section id="speedmonitor" class="tab-panel panel">
-      <h2>2) Vehicle Speed Detection (Start / Stop)</h2>
+    <section id="speedmonitor" class="tab-panel active panel">
+      <h2>Vehicle Speed Detection Sensor</h2>
       <div class="note">
-        First detect your location in the <strong>Location + Route</strong> tab, then use Start to begin speed tracking and Stop to end the session.
+        Uses the device GPS speed sensor where available, with distance/time fallback between location updates.
       </div>
       <div class="speed-card">
         <div class="stack mt-0">
-          <button id="speedStartBtn" class="btn btn-blue" type="button" disabled>Start Speed Detection</button>
+          <button id="speedStartBtn" class="btn btn-blue" type="button">Start Speed Detection</button>
           <button id="speedStopBtn" class="btn btn-red" type="button" disabled>Stop Speed Detection</button>
           <button id="openSpeedLogsTabBtn" class="btn btn-olive" type="button">Open Speed Logs</button>
           <span id="speedSyncBadge" class="sync-badge">Sync: idle</span>
@@ -152,10 +97,7 @@
     </section>
 
     <section id="speedlogs" class="tab-panel panel">
-      <h2>3) Speed Session Logs</h2>
-      <div class="note">
-        A row is added only for a logged-in user session after you press <strong>Start</strong> and then <strong>Stop</strong>.
-      </div>
+      <h2>Speed Session Logs</h2>
       <div class="stack">
         <button id="refreshSpeedLogsBtn" class="btn btn-blue" type="button">Refresh Logs</button>
       </div>
@@ -178,245 +120,8 @@
       </div>
       <div id="speedLogMsg" class="note"></div>
     </section>
-
-    <section id="advisory" class="tab-panel panel">
-      <h2>4) Route Advisory (Self-learning)</h2>
-      <div id="advisoryText" class="item">Select a route to generate advisory.</div>
-      <div class="list" id="advisoryFaults"></div>
-      <div class="note">Model behavior: incident frequency updates advisories automatically as new reports are submitted.</div>
-    </section>
-
-    <section id="incident" class="tab-panel panel">
-      <h2>5) Incident Report</h2>
-      <form id="incidentForm">
-        <div class="two">
-          <div>
-            <label for="vehNo">Vehicle No</label>
-            <input id="vehNo" required />
-          </div>
-          <div>
-            <label for="vehType">Vehicle Type</label>
-            <select id="vehType" required>
-              <option value="">Select vehicle type</option>
-              <option>ALS</option>
-              <option>2.5 ton</option>
-              <option>LRV</option>
-              <option>HRV</option>
-              <option>SCRV</option>
-              <option>MPV</option>
-              <option>MG</option>
-              <option>RE</option>
-              <option>MC</option>
-              <option>LSV Marksman</option>
-              <option>LpSV Armado</option>
-              <option>ATV</option>
-              <option>RTV</option>
-              <option>Scorpio</option>
-              <option>Safari</option>
-              <option>Ciaz</option>
-              <option>Arty towing Vehicle</option>
-              <option>Swaraj Mazada</option>
-              <option>army bus</option>
-              <option>ambulance</option>
-              <option value="any_other">any other - type option</option>
-            </select>
-            <input id="vehTypeOther" class="hidden mt-8" type="text" placeholder="Enter vehicle type" />
-          </div>
-        </div>
-        <div class="two mt-10">
-          <div>
-            <label for="odometerKm">Odometer Reading (KM)</label>
-            <input id="odometerKm" type="number" min="0" step="0.1" placeholder="e.g. 12540.5" />
-          </div>
-          <div>
-            <label for="loadCondition">Load Condition</label>
-            <select id="loadCondition" required>
-              <option value="">Select load condition</option>
-              <option>Empty</option>
-              <option>Partially Loaded</option>
-              <option>Fully Loaded</option>
-              <option>Towing Another Vehicle</option>
-            </select>
-          </div>
-        </div>
-        <div class="two mt-10">
-          <div>
-            <label for="severityLevel">Severity</label>
-            <select id="severityLevel" required>
-              <option value="">Select severity</option>
-              <option>Low</option>
-              <option>Medium</option>
-              <option>High</option>
-              <option>Vehicle immobilized</option>
-            </select>
-          </div>
-          <div>
-            <label for="roadType">Road Type</label>
-            <select id="roadType" required>
-              <option value="">Select road type</option>
-              <option>Highway</option>
-              <option>Village Road</option>
-              <option>Off-road</option>
-              <option>Mountain Terrain</option>
-              <option>Mud / Slush</option>
-              <option>Water Crossing</option>
-            </select>
-          </div>
-        </div>
-        <div class="two mt-10">
-          <div>
-            <label for="speedBeforeIssue">Speed just before issue</label>
-            <select id="speedBeforeIssue" required>
-              <option value="">Select speed range</option>
-              <option>0-20</option>
-              <option>20-40</option>
-              <option>40-60</option>
-              <option>60+</option>
-            </select>
-          </div>
-        </div>
-        <div class="two mt-10">
-          <div>
-            <label for="incidentLat">Incident Latitude</label>
-            <input id="incidentLat" type="number" step="any" placeholder="Auto-detected or enter manually" />
-          </div>
-          <div>
-            <label for="incidentLon">Incident Longitude</label>
-            <input id="incidentLon" type="number" step="any" placeholder="Auto-detected or enter manually" />
-          </div>
-        </div>
-        <div class="stack">
-          <button id="incidentDetectBtn" class="btn btn-blue" type="button">Use Device Location</button>
-        </div>
-        <div id="incidentLocationMsg" class="note"></div>
-        <div class="two mt-10">
-          <div>
-            <label>Date of Fault (Auto)</label>
-            <input id="faultDate" readonly />
-          </div>
-          <div>
-            <label>Time of Fault (Auto)</label>
-            <input id="faultTime" readonly />
-          </div>
-        </div>
-        <div class="three mt-10">
-          <div>
-            <label for="faultCategory">Vehicle Fault Category</label>
-            <select id="faultCategory" required></select>
-            <div class="stack">
-              <button type="button" id="addOtherCategoryBtn" class="btn btn-blue">Add Other</button>
-            </div>
-            <div id="otherCategoryWrap" class="stack hidden">
-              <input id="otherCategoryText" type="text" placeholder="Type custom category" />
-              <button type="button" id="saveOtherCategoryBtn" class="btn btn-olive">Add</button>
-            </div>
-          </div>
-          <div>
-            <label for="faultType">Fault Sub-Category</label>
-            <select id="faultType"></select>
-            <div class="stack">
-              <button type="button" id="addOtherSubCategoryBtn" class="btn btn-blue">Add Other</button>
-            </div>
-            <div id="otherSubCategoryWrap" class="stack hidden">
-              <input id="otherSubCategoryText" type="text" placeholder="Type custom sub-category" />
-              <button type="button" id="saveOtherSubCategoryBtn" class="btn btn-olive">Add</button>
-            </div>
-          </div>
-          <div>
-            <label for="featureInput">Visible Features (add multiple)</label>
-            <div id="featureInput" class="feature-box"></div>
-            <div class="stack">
-              <button type="button" id="addOtherFeatureBtn" class="btn btn-blue">Add Other</button>
-            </div>
-            <div id="otherFeatureWrap" class="stack hidden">
-              <input id="otherFeatureText" type="text" placeholder="Type custom feature" />
-              <button type="button" id="saveOtherFeatureBtn" class="btn btn-olive">Add</button>
-            </div>
-          </div>
-        </div>
-        <div class="stack">
-          <button type="button" id="addFaultBtn" class="btn btn-olive">Add Fault</button>
-        </div>
-        <div id="faultChips" class="stack"></div>
-        <div class="two mt-10">
-          <div>
-            <label for="driverConfidence">Driver confidence</label>
-            <select id="driverConfidence" required>
-              <option value="">Select confidence</option>
-              <option>Sure</option>
-              <option>Not sure</option>
-            </select>
-          </div>
-        </div>
-        <div class="two mt-10">
-          <div>
-            <label for="faultPhoto">Add Photo of Fault</label>
-            <input id="faultPhoto" type="file" accept="image/*" capture="environment" multiple />
-            <div class="stack">
-              <button id="openCameraBtn" class="btn btn-blue" type="button">Open Camera</button>
-              <button id="captureCameraBtn" class="btn btn-olive hidden" type="button">Capture Photo</button>
-              <button id="closeCameraBtn" class="btn btn-red hidden" type="button">Close Camera</button>
-            </div>
-            <video id="cameraPreview" class="hidden camera-preview" autoplay playsinline muted></video>
-            <canvas id="cameraCanvas" class="hidden"></canvas>
-            <div id="photoList" class="list mt-10"></div>
-          </div>
-        </div>
-        <div class="stack mt-10">
-          <button class="btn btn-red" type="submit">Submit Incident to Database</button>
-        </div>
-      </form>
-      <div id="incidentMsg" class="note"></div>
-      <div id="autoRemedyText" class="item mt-10">Auto remedy will appear here after incident submission.</div>
-      <div id="autoSparesList" class="list"></div>
-      <div class="stack">
-        <button id="downloadIncidentPdfBtn" class="btn btn-olive hidden" type="button">Download Incident PDF</button>
-        <a id="incidentPdfLink" class="btn btn-blue hidden" href="#" download>Open PDF</a>
-      </div>
-      <div class="note">Submitted incidents are stored in database and intended for admin-only access in backend enforcement.</div>
-    </section>
-
-    <section id="remedy" class="tab-panel panel">
-      <h2>4) Remedies and Spares</h2>
-      <div class="two">
-        <div>
-          <label for="remedyFault">Select Fault</label>
-          <select id="remedyFault"></select>
-        </div>
-        <div class="flex-end">
-          <button id="getRemedyBtn" class="btn btn-olive" type="button">Get Remedy</button>
-        </div>
-      </div>
-      <div id="remedyText" class="item mt-10">Select fault and click "Get Remedy".</div>
-      <div id="sparesList" class="list"></div>
-    </section>
-
-    <section id="maptab" class="tab-panel">
-      <div class="grid">
-        <div class="panel">
-          <h2>5) Proximity Services within 20 km</h2>
-          <div id="serviceList" class="list"></div>
-          <div class="legend">
-            <span><i class="dot dot-army"></i>Army Det / Military Recovery</span>
-            <span><i class="dot dot-civil-repair"></i>Civil Repair</span>
-            <span><i class="dot dot-civil-recovery"></i>Civil Recovery</span>
-            <span><i class="dot dot-incident"></i>Incident</span>
-          </div>
-        </div>
-        <div class="panel">
-          <h2>Operational Map</h2>
-          <div id="map"></div>
-        </div>
-      </div>
-    </section>
   </div>
 
-  <script
-    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
-    crossorigin=""
-  ></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="./assets/js/user-dashboard.js" defer></script>
 </body>
 </html>

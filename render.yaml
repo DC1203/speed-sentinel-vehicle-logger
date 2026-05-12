@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: cmrg-app
+    name: speed-sentinel-vehicle-logger
     runtime: node
     plan: free
     region: oregon

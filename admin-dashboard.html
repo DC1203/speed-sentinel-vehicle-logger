@@ -1,171 +1,28 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CIVIL MIL RECOVERY GRID AOS DIV - Admin Dashboard</title>
-    <link rel="stylesheet" href="./assets/css/admin-dashboard.css" />
+  <title>SpeedSentinel Vehicle Logger - Admin Dashboard</title>
+  <link rel="stylesheet" href="./assets/css/admin-dashboard.css" />
 </head>
-
 <body>
   <div class="wrap">
     <div class="page-logo-wrap">
-      <img class="page-logo" src="/logo.png" alt="CMRG Logo" />
+      <img class="page-logo" src="/logo.png" alt="SpeedSentinel logo" />
     </div>
     <header class="top">
       <div>
-        <h1>CIVIL MIL RECOVERY GRID AOS DIV - ADMIN DASHBOARD</h1>
+        <h1>SPEEDSENTINEL VEHICLE LOGGER - ADMIN</h1>
         <div class="sub">Operator: <strong id="adminName">Admin</strong> (<span id="operatorRole">admin</span>)</div>
         <button id="logoutAdminBtn" class="logout-btn" type="button">Logout</button>
       </div>
-      <div class="sub">Manage all database records used by user dashboard</div>
+      <div class="sub">Manage user accounts and review vehicle speed logs</div>
     </header>
 
     <section class="grid">
       <div class="panel">
-        <h2>Routes (From/To)</h2>
-        <div class="two">
-          <div>
-            <label>From</label>
-            <input id="routeFrom" />
-          </div>
-          <div>
-            <label>To</label>
-            <input id="routeTo" />
-          </div>
-        </div>
-        <div class="row">
-          <button id="addRoute" class="btn-save" type="button">Add Route</button>
-          <button id="delRoute" class="btn-del" type="button">Delete Selected</button>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Select</th>
-                <th>From</th>
-                <th>To</th>
-              </tr>
-            </thead>
-            <tbody id="routeTable"></tbody>
-          </table>
-        </div>
-        <div id="routeMsg" class="msg"></div>
-      </div>
-
-      <div class="panel">
-        <h2>Service Points</h2>
-        <div class="two">
-          <div>
-            <label>Type</label>
-            <select id="svcType">
-              <option value="army_det">Army Det</option>
-              <option value="military_recovery">Military Recovery</option>
-              <option value="civil_repair">Civil Repair</option>
-              <option value="civil_recovery">Civil Recovery</option>
-            </select>
-          </div>
-          <div>
-            <label>Name</label>
-            <input id="svcName" />
-          </div>
-        </div>
-        <div class="two mt-8">
-          <div>
-            <label>Contact No</label>
-            <input id="svcContact" />
-          </div>
-          <div>
-            <label>Address</label>
-            <input id="svcAddress" />
-          </div>
-        </div>
-        <div class="two mt-8">
-          <div>
-            <label>Latitude</label>
-            <input id="svcLat" type="number" step="any" />
-          </div>
-          <div>
-            <label>Longitude</label>
-            <input id="svcLon" type="number" step="any" />
-          </div>
-        </div>
-        <div class="row">
-          <button id="addService" class="btn-save" type="button">Add Service</button>
-          <button id="delService" class="btn-del" type="button">Delete Selected</button>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Select</th>
-                <th>Type</th>
-                <th>Name</th>
-                <th>Contact</th>
-                <th>Lat/Lon</th>
-              </tr>
-            </thead>
-            <tbody id="serviceTable"></tbody>
-          </table>
-        </div>
-        <div id="serviceMsg" class="msg"></div>
-        <div id="serviceValidation" class="msg"></div>
-      </div>
-
-      <div class="panel">
-        <h2>Fault Catalog (Remedies + Spares)</h2>
-        <label>Fault Name</label>
-        <input id="faultName" />
-        <label class="mt-8">Remedy</label>
-        <textarea id="faultRemedy"></textarea>
-        <label class="mt-8">Spares (comma separated)</label>
-        <input id="faultSpares" placeholder="Spare1, Spare2, Spare3" />
-        <div class="row">
-          <button id="saveFault" class="btn-save" type="button">Add/Update Fault</button>
-          <button id="delFault" class="btn-del" type="button">Delete Fault</button>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Fault</th>
-                <th>Remedy</th>
-                <th>Spares</th>
-              </tr>
-            </thead>
-            <tbody id="faultTable"></tbody>
-          </table>
-        </div>
-        <div id="faultMsg" class="msg"></div>
-      </div>
-
-      <div class="panel">
-        <h2>Incidents (Edit Access)</h2>
-        <div class="row">
-          <button id="refreshIncidents" class="btn-blue" type="button">Refresh</button>
-          <button id="clearIncidents" class="btn-del" type="button">Clear All Incidents</button>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Veh No</th>
-                <th>Type</th>
-                <th>Fault</th>
-                <th>Date/Time</th>
-                <th>Route</th>
-                <th>User</th>
-              </tr>
-            </thead>
-            <tbody id="incidentTable"></tbody>
-          </table>
-        </div>
-        <div id="incidentMsg" class="msg"></div>
-      </div>
-
-      <div class="panel">
-        <h2>User Management (Admin Only)</h2>
+        <h2>User Management</h2>
         <div class="two">
           <div>
             <label>Username</label>
@@ -205,27 +62,11 @@
       </div>
 
       <div class="panel full">
-        <h2>Fault Analytics</h2>
-        <div class="chart-grid">
-          <div class="chart-card">
-            <h3>Faults by Vehicle Type</h3>
-            <canvas id="vehicleFaultChart" class="chart-canvas"></canvas>
-            <div id="vehicleFaultLegend" class="legend"></div>
-          </div>
-          <div class="chart-card">
-            <h3>Faults by Route</h3>
-            <canvas id="routeFaultChart" class="chart-canvas"></canvas>
-            <div id="routeFaultLegend" class="legend"></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="panel full">
-        <h2>Speed Logs (All Users)</h2>
+        <h2>Speed Logs</h2>
         <div class="row">
           <button id="refreshSpeedLogsAdmin" class="btn-blue" type="button">Refresh Speed Logs</button>
           <button id="clearSelectedSpeedLogsAdmin" class="btn-del" type="button">Clear Selected</button>
-          <button id="clearAllSpeedLogsAdmin" class="btn-del" type="button">Clear All Speed Logs</button>
+          <button id="clearAllSpeedLogsAdmin" class="btn-del" type="button">Clear All</button>
         </div>
         <div class="table-wrap">
           <table>
@@ -245,20 +86,9 @@
         </div>
         <div id="speedLogsMsg" class="msg"></div>
       </div>
-
-      <div class="panel full">
-        <h2>Database Backup</h2>
-        <div class="row">
-          <button id="exportDb" class="btn-blue" type="button">Export JSON</button>
-          <input id="importDbFile" type="file" accept="application/json" />
-          <button id="importDb" class="btn-save" type="button">Import JSON</button>
-        </div>
-        <div id="backupMsg" class="msg"></div>
-      </div>
     </section>
   </div>
 
   <script src="./assets/js/admin-dashboard.js" defer></script>
 </body>
-
 </html>

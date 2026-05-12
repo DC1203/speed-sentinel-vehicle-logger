@@ -88,12 +88,11 @@
         const data = await loginViaApi(username, password, 'user');
         msg.textContent = `User login successful for ${data.username}. Redirecting...`;
         msg.className = 'msg ok';
-        sessionStorage.setItem('cmrg_user', data.username);
-        sessionStorage.setItem('cmrg_role', data.role);
-        sessionStorage.removeItem('cmrg_admin');
-        sessionStorage.setItem('cmrg_token', data.token);
-        sessionStorage.setItem('cmrg_csrf', data.csrfToken);
-        sessionStorage.setItem('cmrg_data_key', data.dataKey);
+        sessionStorage.setItem('vsms_user', data.username);
+        sessionStorage.setItem('vsms_role', data.role);
+        sessionStorage.removeItem('vsms_admin');
+        sessionStorage.setItem('vsms_token', data.token);
+        sessionStorage.setItem('vsms_csrf', data.csrfToken);
         setTimeout(() => {
           window.location.href = 'user-dashboard.html';
         }, 600);
@@ -119,12 +118,11 @@
         const data = await loginViaApi(adminId, password, 'admin');
         msg.textContent = `Admin login successful for ${data.username}. Redirecting...`;
         msg.className = 'msg ok';
-        sessionStorage.setItem('cmrg_admin', data.username);
-        sessionStorage.setItem('cmrg_role', data.role);
-        sessionStorage.removeItem('cmrg_user');
-        sessionStorage.setItem('cmrg_token', data.token);
-        sessionStorage.setItem('cmrg_csrf', data.csrfToken);
-        sessionStorage.setItem('cmrg_data_key', data.dataKey);
+        sessionStorage.setItem('vsms_admin', data.username);
+        sessionStorage.setItem('vsms_role', data.role);
+        sessionStorage.removeItem('vsms_user');
+        sessionStorage.setItem('vsms_token', data.token);
+        sessionStorage.setItem('vsms_csrf', data.csrfToken);
         setTimeout(() => {
           window.location.href = 'admin-dashboard.html';
         }, 600);
